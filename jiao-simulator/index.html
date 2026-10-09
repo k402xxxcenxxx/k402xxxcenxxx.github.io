@@ -7,11 +7,11 @@
   <meta name="description" content="留一刻安靜，擲一對筊杯。在光影與木聲之間，體驗真實 3D 物理擲筊。">
   <title>筊境 — 一念，一擲</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23181b18'/%3E%3Cpath d='M13 37Q15 9 47 15Q34 35 13 37' fill='%23c46d48'/%3E%3Cpath d='M19 49Q32 28 53 27Q51 55 19 49' fill='%23e4c9a1'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=red-crescent">
 </head>
 <body>
   <main id="experience">
-    <div id="scene" role="img" aria-label="暖光石臺上的一對半月形木製筊杯；拖曳可環視，滾輪可縮放"></div>
+    <div id="scene" role="img" aria-label="暖光石臺上的一對紅漆月牙形木製筊杯；拖曳可環視，滾輪可縮放"></div>
     <div class="vignette" aria-hidden="true"></div>
     <header class="masthead">
       <a class="brand" href="./" aria-label="筊境首頁"><span class="seal" aria-hidden="true">筊</span><span class="brand-name">筊 境<small>A MOMENT OF STILLNESS</small></span></a>
@@ -42,7 +42,7 @@
       <div class="ritual-steps"><span id="step-one" class="active">01 靜心默念</span><i></i><span id="step-two">02 誠心擲筊</span><i></i><span id="step-three">03 靜候筊意</span></div>
       <button id="throw" class="throw-button" disabled aria-describedby="throw-hint"><span class="charge-fill" aria-hidden="true"></span><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M7 20Q6 5 25 7Q21 17 7 20Z"/><path d="M12 29Q16 18 30 16Q31 32 12 29Z"/></svg><span id="throw-label">正在佈置筊境</span><span class="button-arrow" aria-hidden="true">↗</span></button>
       <p id="throw-hint">按住蓄力，放開擲筊 <span>·</span> 也可輕點或按空白鍵</p>
-      <p id="status" role="status">木紋、暖光，一切就緒中…</p>
+      <p id="status" role="status">紅筊、暖光，一切就緒中…</p>
     </section>
 
     <footer><span class="footer-mark">靜心有境，問心有聲。</span><span class="view-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4-4 4 4 4m8 0 4 4-4 4M4 8h11M9 16h11"/></svg>拖曳環視 <b>·</b> 滾輪縮放<button id="reset-view">回到初始視角</button></span><span class="footer-note">民俗文化體驗</span></footer>
@@ -61,7 +61,7 @@
     <button class="guide-done" id="guide-done">心靜了，開始擲筊</button>
   </dialog>
   <script type="module">
-    import('./app.js').catch(() => {
+    import('./app.js?v=red-crescent').catch(() => {
       const error = document.querySelector('#error');
       error.hidden = false;
       error.textContent = '筊境暫時無法載入。請確認網路連線，並使用支援 WebGL 的新版瀏覽器重新整理。';

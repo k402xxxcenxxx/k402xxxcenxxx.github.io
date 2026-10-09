@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { createBlockData, createSimulation } from './physics.js';
+import { createBlockData, createSimulation } from './physics.js?v=red-crescent';
 
 const $ = (selector) => document.querySelector(selector);
 const container = $('#scene');
@@ -38,9 +38,9 @@ function texture(kind) {
   const data = ctx.createImageData(512,512);
   for (let y=0; y<512; y++) for(let x=0; x<512; x++) {
     const index=(y*512+x)*4;
-    const noise=Math.random()*9;
-    const grain=kind==='wood' ? Math.sin(y*0.65 + Math.sin(x/100)*3 + Math.sin(x/31)*0.3)*6 + Math.sin(y*0.16 + x/140)*5 : 0;
-    const color=kind==='wood' ? [139,65,35] : [102,99,82];
+    const noise=Math.random()*(kind==='paint'?2:9);
+    const grain=kind==='paint' ? Math.sin(y*.4+Math.sin(x/80))*0.7 : 0;
+    const color=kind==='paint' ? [140,140,140] : [102,99,82];
     for(let c=0;c<3;c++) data.data[index+c]=color[c]+noise+grain;
     data.data[index+3]=255;
   }
@@ -101,12 +101,13 @@ const dust=new THREE.Points(particleGeometry,new THREE.PointsMaterial({color:'#d
 scene.add(dust); dust.visible=!reducedMotion;
 
 const blockData=createBlockData(40);
-const vertices=blockData.vertices.flatMap(([x,y,z])=>[x,y-blockData.centerOfMass[1],z]);
+const vertices=blockData.vertices.flatMap((vertex)=>vertex.map((value,i)=>value-blockData.centerOfMass[i]));
+const flatFaces=new Set(blockData.flatFaces);
 const uvs=blockData.vertices.flatMap(([x,,z])=>[x/2.8+.5,z/1.2+.5]);
 function blockGeometry(flat) {
   const indices=[];
   blockData.faces.forEach((face,index)=>{
-    if((index===0)!==flat)return;
+    if(flatFaces.has(index)!==flat)return;
     for(let i=1;i<face.length-1;i++)indices.push(face[0],face[i],face[i+1]);
   });
   const geometry=new THREE.BufferGeometry();
@@ -116,9 +117,32 @@ function blockGeometry(flat) {
 }
 const domeGeometry=blockGeometry(false);
 const flatGeometry=blockGeometry(true);
-const wood=texture('wood');
-const domeMaterial=new THREE.MeshPhysicalMaterial({map:wood,color:'#bd7755',roughness:.32,clearcoat:.7,clearcoatRoughness:.24});
-const capMaterial=new THREE.MeshStandardMaterial({map:wood,color:'#ffe1b0',roughness:.64});
+// Two soft studio reflections reveal the rounded red lacquer without
+// baking highlights into the surface: they move naturally as a cup tumbles.
+const reflectionCanvas=document.createElement('canvas');
+reflectionCanvas.width=1024;reflectionCanvas.height=512;
+const reflectionContext=reflectionCanvas.getContext('2d');
+reflectionContext.fillStyle='#17191b';reflectionContext.fillRect(0,0,1024,512);
+for(const [x,y,radius] of [[270,150,100],[770,180,70]]){
+  const gradient=reflectionContext.createRadialGradient(x,y,0,x,y,radius);
+  gradient.addColorStop(0,'#ffffff');gradient.addColorStop(.4,'#ededeb');gradient.addColorStop(1,'#17191b');
+  reflectionContext.fillStyle=gradient;reflectionContext.fillRect(x-radius,y-radius,radius*2,radius*2);
+}
+const reflectionTexture=new THREE.CanvasTexture(reflectionCanvas);
+reflectionTexture.mapping=THREE.EquirectangularReflectionMapping;
+reflectionTexture.colorSpace=THREE.SRGBColorSpace;
+const pmrem=new THREE.PMREMGenerator(renderer);
+const lacquerEnvironment=pmrem.fromEquirectangular(reflectionTexture).texture;
+pmrem.dispose();reflectionTexture.dispose();
+const paintBump=texture('paint');paintBump.colorSpace=THREE.NoColorSpace;
+const domeMaterial=new THREE.MeshPhysicalMaterial({
+  color:'#bd0822',toneMapped:false,roughness:.27,clearcoat:1,clearcoatRoughness:.16,
+  bumpMap:paintBump,bumpScale:.008,envMap:lacquerEnvironment,envMapIntensity:1.2,
+});
+const capMaterial=new THREE.MeshPhysicalMaterial({
+  color:'#b40a25',toneMapped:false,roughness:.48,clearcoat:.35,clearcoatRoughness:.35,
+  bumpMap:paintBump,bumpScale:.012,envMap:lacquerEnvironment,envMapIntensity:.55,
+});
 const blocks=[0,1].map(()=>{
   const group=new THREE.Group();
   const dome=new THREE.Mesh(domeGeometry,domeMaterial);dome.castShadow=true;dome.receiveShadow=true;
