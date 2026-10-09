@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#181b18">
+  <meta name="description" content="留一刻安靜，擲一對筊杯。在光影與木聲之間，體驗真實 3D 物理擲筊。">
+  <title>筊境 — 一念，一擲</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23181b18'/%3E%3Cpath d='M13 37Q15 9 47 15Q34 35 13 37' fill='%23c46d48'/%3E%3Cpath d='M19 49Q32 28 53 27Q51 55 19 49' fill='%23e4c9a1'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="experience">
+    <div id="scene" role="img" aria-label="暖光石臺上的一對半月形木製筊杯；拖曳可環視，滾輪可縮放"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <header class="masthead">
+      <a class="brand" href="./" aria-label="筊境首頁"><span class="seal" aria-hidden="true">筊</span><span class="brand-name">筊 境<small>A MOMENT OF STILLNESS</small></span></a>
+      <nav aria-label="體驗設定">
+        <button class="quiet-button" id="sound" aria-pressed="false" aria-label="開啟聲音" title="開啟聲音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/><path class="sound-on" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg><span>聲音關閉</span></button>
+        <button class="quiet-button" id="guide-open" aria-label="擲筊小記"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg><span>擲筊小記</span></button>
+        <button class="quiet-button icon-only" id="fullscreen" aria-label="進入全螢幕" title="全螢幕"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+      </nav>
+    </header>
+
+    <section class="intention" aria-labelledby="page-title">
+      <div class="eyebrow"><span></span> 留一刻，給自己</div>
+      <h1 id="page-title">一念，<br>一擲。</h1>
+      <p class="intro">讓紛擾暫歇，讓心意清晰。<br>心中默念，再輕輕擲下。</p>
+      <div class="fine-rule"></div>
+      <div id="reading" aria-live="polite" aria-atomic="true">
+        <span id="reading-kicker" class="reading-kicker">此刻 · 靜心</span>
+        <h2 id="reading-title">答案之前，先聽見自己。</h2>
+        <p id="reading-text">想一個明確的問題，<br>把餘下的，交給這一擲。</p>
+        <div id="face-result" class="face-result" hidden></div>
+      </div>
+    </section>
+
+    <div class="vertical-note" aria-hidden="true">心有所問 · 筊有所應<span>JIAO BEI / 3D RITUAL</span></div>
+    <div class="scene-caption" aria-hidden="true"><span class="live-dot"></span> 光影之間，萬念俱靜</div>
+
+    <section class="ritual-controls" aria-label="擲筊操作">
+      <div class="ritual-steps"><span id="step-one" class="active">01 靜心默念</span><i></i><span id="step-two">02 誠心擲筊</span><i></i><span id="step-three">03 靜候筊意</span></div>
+      <button id="throw" class="throw-button" disabled aria-describedby="throw-hint"><span class="charge-fill" aria-hidden="true"></span><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M7 20Q6 5 25 7Q21 17 7 20Z"/><path d="M12 29Q16 18 30 16Q31 32 12 29Z"/></svg><span id="throw-label">正在佈置筊境</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+      <p id="throw-hint">按住蓄力，放開擲筊 <span>·</span> 也可輕點或按空白鍵</p>
+      <p id="status" role="status">木紋、暖光，一切就緒中…</p>
+    </section>
+
+    <footer><span class="footer-mark">靜心有境，問心有聲。</span><span class="view-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4-4 4 4 4m8 0 4 4-4 4M4 8h11M9 16h11"/></svg>拖曳環視 <b>·</b> 滾輪縮放<button id="reset-view">回到初始視角</button></span><span class="footer-note">民俗文化體驗</span></footer>
+    <div id="error" class="error-message" role="alert" hidden></div>
+    <noscript><div class="error-message">這個 3D 體驗需要 JavaScript，請在瀏覽器中開啟後重新整理。</div></noscript>
+  </main>
+
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><button class="close" aria-label="關閉擲筊小記">×</button></form>
+    <span class="reading-kicker">ABOUT THE RITUAL</span><h2 id="guide-title">一對筊杯，三種回響。</h2>
+    <p class="guide-intro">擲筊，是臺灣民間信仰裡與神明請示的方式。先靜心默念一個能以「是」或「否」回答的問題，再將一對筊杯擲出。</p>
+    <div class="guide-row"><span class="face-pair"><i class="flat"></i><i class="round"></i></span><div><h3>聖筊 <small>一平一凸</small></h3><p>一個平面朝上、一個凸面朝上。傳統上表示允許、同意。</p></div></div>
+    <div class="guide-row"><span class="face-pair"><i class="flat"></i><i class="flat"></i></span><div><h3>笑筊 <small>兩面皆平</small></h3><p>兩個平面朝上。傳統上表示笑而未答，可釐清問題後再請示。</p></div></div>
+    <div class="guide-row"><span class="face-pair"><i class="round"></i><i class="round"></i></span><div><h3>陰筊 <small>兩面皆凸</small></h3><p>兩個凸面朝上。傳統上表示不同意，或時機尚未成熟。</p></div></div>
+    <p class="guide-footnote">筊杯由重力、旋轉與碰撞自然落定，沒有預選答案。若立筊或重疊而難以辨識，可再擲一次。這是一段文化與靜心體驗，讓筊意陪伴思考，生活的選擇仍由你決定。</p>
+    <button class="guide-done" id="guide-done">心靜了，開始擲筊</button>
+  </dialog>
+  <script type="module">
+    import('./app.js').catch(() => {
+      const error = document.querySelector('#error');
+      error.hidden = false;
+      error.textContent = '筊境暫時無法載入。請確認網路連線，並使用支援 WebGL 的新版瀏覽器重新整理。';
+      document.querySelector('#throw-label').textContent = '暫時無法載入';
+      document.querySelector('#status').textContent = '請重新整理後再試一次';
+    });
+  </script>
+</body>
+</html>
