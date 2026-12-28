@@ -54,7 +54,7 @@ body.xr::before{content:"";position:fixed;inset:0;background:var(--bg);z-index:-
 #guide svg{width:100%;height:100%;min-height:0}#guide b{font-size:26px;line-height:1.2;font-weight:800}#guide p{margin:0;min-height:22px;color:var(--dim)}
 #guide progress{width:200px;height:10px;border:0;border-radius:5px;overflow:hidden;background:var(--panel);accent-color:var(--blue)}#guide progress::-webkit-progress-bar{background:var(--panel)}#guide progress::-webkit-progress-value{background:var(--blue)}
 #jugP{transform:rotate(var(--lean,0deg));transform-origin:150px 120px}#jugP .ph{fill:#4b86ff}#guide.good .ph{fill:#4fbf7f}#guide.good progress::-webkit-progress-value{background:#4fbf7f}
-#guide.turn text,#guide .way{display:none}body:has(#guide:not([hidden])) #hint{opacity:0}#guide.move .way{display:block}#guide.move #jugS{animation:sway 1.6s ease-in-out infinite alternate}@keyframes sway{from{transform:translateX(-34px)}to{transform:translateX(34px)}}
+#guide.turn .lab,#guide .way,#guide.move .mug{display:none}body:has(#guide:not([hidden])) #hint{opacity:0}#guide.move .way{display:block}#guide.move #jugS{animation:sway 1.6s ease-in-out infinite alternate}@keyframes sway{from{transform:translateX(-34px)}to{transform:translateX(34px)}}
 #result{position:absolute;inset:auto 14px 0;min-height:100%;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;display:grid;grid-template-columns:76px 76px 1fr;grid-template-rows:1fr auto;gap:6px 12px;align-items:center;z-index:3}
 #close{grid-column:1/-1}
 #result img{width:76px;height:76px;border-radius:50%;display:block}
@@ -72,12 +72,13 @@ body.xr::before{content:"";position:fixed;inset:0;background:var(--bg);z-index:-
   <canvas id="top" width="360" height="360" hidden aria-label="從正上方看的杯面"></canvas>
   <div id="away" hidden><b id="pourNow">停</b><p id="awayTip"></p></div>
   <div id="guide" hidden aria-hidden="true">
-    <svg viewBox="0 0 300 240"><path class="way" d="M70 222h160M82 212l-12 10 12 10M218 212l12 10-12 10" fill="none" stroke="#d0b8a7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <svg viewBox="0 0 300 280"><g class="mug"><path d="M45 234C46 262 66 274 89 274S132 262 133 234Z" fill="#cfc6ba"/><ellipse cx="89" cy="234" rx="44" ry="10" fill="#c97b1c" stroke="#f3ede4" stroke-width="4"/><path d="M89 54V226" stroke="#e79c2d" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/></g>
+      <path class="way" d="M70 222h160M82 212l-12 10 12 10M218 212l12 10-12 10" fill="none" stroke="#d0b8a7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
       <rect x="114" y="45" width="72" height="150" rx="11" fill="none" stroke="#fff5e8" stroke-width="2.5" stroke-dasharray="7 6"/>
       <g id="jugS"><g id="jugP"><g transform="translate(150 120) scale(1.27) translate(-98 -121)">
         <path d="M131 88C168 84 170 152 135 158" fill="none" stroke="#8d9299" stroke-width="7" stroke-linecap="round"/><path d="M50 60L66 76C60 110 54 150 58 188H138C142 150 134 110 130 66Z" fill="none" stroke="#b3b8be" stroke-width="2"/>
-        <rect class="ph" x="70" y="62" width="56" height="118" rx="8"/><rect x="126" y="112" width="30" height="64" rx="13" fill="#f0997b"/><rect x="102" y="122" width="42" height="15" rx="7.5" fill="#f0997b"/></g></g></g>
-      <text x="76" y="36" text-anchor="middle" fill="#d0b8a7" font-size="14">缸嘴</text><text x="258" y="150" text-anchor="middle" fill="#d0b8a7" font-size="14">握這邊</text></svg>
+        <rect class="ph" x="70" y="62" width="56" height="118" rx="8"/><rect x="74" y="70" width="48" height="102" rx="4" fill="#fff" fill-opacity=".22"/><rect x="90" y="64.5" width="16" height="3" rx="1.5" fill="#1e1210"/><text x="98" y="92" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">螢幕</text><text x="98" y="108" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">朝自己</text><rect x="126" y="112" width="30" height="64" rx="13" fill="#f0997b"/><rect x="102" y="122" width="42" height="15" rx="7.5" fill="#f0997b"/></g></g></g>
+      <text class="lab" x="76" y="36" text-anchor="middle" fill="#d0b8a7" font-size="14">缸嘴</text><text class="lab" x="258" y="150" text-anchor="middle" fill="#d0b8a7" font-size="14">握這邊</text></svg>
     <b id="gTitle"></b><p id="gTip"></p><progress id="gBar" max="1" value="0"></progress>
   </div>
   <p id="turn"></p>
@@ -279,7 +280,7 @@ function readAR(ms, f) {
   const t = ms / 1000, dt = clamp(t - ar.last, .004, .1), g = ar.gl, pose = f.getViewerPose(ar.space), ok = !!pose && !pose.emulatedPosition; ar.last = t;
   g.bindFramebuffer(g.FRAMEBUFFER, ar.session.renderState.baseLayer.framebuffer); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
   if (ok) { const was = ar.now; ar.now = spout(pose.transform.position, pose.transform.orientation, screen.orientation?.angle || 0); ar.seen = t; if (was) ar.path += Math.min(.05, Math.hypot(...ar.now.at.map((v, i) => v - was.at[i]))); }
-  const lost = t - ar.seen > .3; if (!ar.zero && !lost) aimAR(t, ok); else guide(lost ? '看不清楚環境' : '', '別遮到後鏡頭，或換個亮一點、東西多一點的地方');
+  const lost = t - ar.seen > .3; if (!ar.zero && !lost) aimAR(t, ok); else if (lost) guide('看不清楚環境', '別遮到後鏡頭，或換個亮一點、東西多一點的地方'); else guide(t < ar.done && Math.abs(ar.now.lean) < .35 ? '歸零完成' : '', '往左傾就倒奶', -1, 'good');
   const ready = !!ar.zero && !lost; if (ready !== ar.told) { ar.told = ready; net.tell({ ready }); }
   if (ok && ar.zero) {
     const { at, face } = ar.zero, d = ar.now.at.map((v, i) => v - at[i]), right = d[2] * face[0] - d[0] * face[2], front = d[0] * face[0] + d[2] * face[2];
@@ -291,10 +292,10 @@ function readAR(ms, f) {
 function aimAR(t, ok) {
   if (ar.path < .6 || !ar.now) return guide('左右慢慢移動手機', '讓鏡頭認識周圍，手指別遮到後鏡頭', ar.path / .6, 'move');
   const n = ar.now, tip = n.lean > .2 ? '太往左傾了，往右轉正' : n.lean < -.2 ? '太往右傾了，往左轉正' : n.back < -.6 ? '再立直一點，上緣往自己拉' : n.back > .6 ? '再立直一點，上緣往前推' : '';
-  if (tip || !ok) { ar.still = null; return guide('像拿拉花缸一樣拿正', tip, -1, tip && 'turn'); }
+  ar.from ??= t; if (tip || !ok || t < ar.from + 1.5) { ar.still = null; return guide('手機直立，螢幕朝自己', tip || '右手握右邊，左上角是缸嘴', -1, tip && 'turn'); }
   const s = ar.still; if (!s || Math.hypot(...n.at.map((v, i) => v - s.at[i])) > .008 || Math.abs(n.lean - s.lean) > .05) ar.still = { ...n, t };   // 手會微微抖，8 公釐內都算停住
-  const held = (t - ar.still.t) / .9; if (held < 1) return guide('停住，不要動', '這裡就是杯子正上方', held, 'good');
-  ar.zero = n; ar.still = null; guide(''); say('歸零好了。' + (net.mug ? '看杯子那台，' : '') + '往左傾就倒奶。');
+  const held = (t - ar.still.t) / .9; if (held < 1) return guide('很好，停住', '停在哪裡，杯子就在缸嘴正下方', held, 'good');
+  ar.zero = n; ar.still = null; ar.done = t + 1.4; say('歸零好了。' + (net.mug ? '看杯子那台，' : '') + '往左傾就倒奶。');
 }
 function guide(title, tip = '', bar = -1, look = '') {
   ar.msg = title && title + (tip ? '：' + tip : ''); $('guide').hidden = !title; if (!title) return;
@@ -305,7 +306,7 @@ async function startAR() {
   const s = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'dom-overlay'], domOverlay: { root: document.body } });
   try { ar.gl ||= document.createElement('canvas').getContext('webgl', { xrCompatible: true }); s.updateRenderState({ baseLayer: new XRWebGLLayer(s, ar.gl) }); ar.space = await s.requestReferenceSpace('local'); } catch (e) { s.end().catch(() => {}); throw e; }
   s.addEventListener('end', () => { ar.session = null; ar.told = null; guide(''); net.tell({ ready: null }); document.body.classList.remove('xr'); loop(); if (hand.on && !hand.far) grip(false); });
-  Object.assign(ar, { session: s, zero: null, still: null, told: null, now: null, path: 0, seen: performance.now() / 1000 + 3 }); hand.u0 = [0, 1, 0]; document.body.classList.add('xr'); $('sensor').closest('details').open = false; grip(true); loop();
+  Object.assign(ar, { session: s, zero: null, still: null, from: null, done: 0, told: null, now: null, path: 0, seen: performance.now() / 1000 + 3 }); hand.u0 = [0, 1, 0]; document.body.classList.add('xr'); $('sensor').closest('details').open = false; grip(true); loop();
 }
 
 // 手機當咖啡杯：螢幕朝上平放＝杯子放平，上緣那一側就是拉花缸進來的方向
@@ -487,7 +488,7 @@ function frame(ms) {
   if (src) { const a = clock > src.length / 30 && mode === 'tape' ? [0, 0, .9, 0] : at(src, Math.max(0, clock) + (mode === 'follow' ? .12 : 0)); if (clock < 0) a[3] = 0; cue = kind(a); if (cue === 1 && wag(src, clock)) cue = 2; say(cue < 0 ? clock < 0 ? '準備' : clock > src.length / src.hz ? '完成，拿開拉花缸' : '停手，移到下一個位置' : cue === 1 && DEMOS[pick].tip || STAGE[cue]); }
   else if (cup.on && cupTilt().tl > Math.asin(Math.sqrt(1 - sim.radius ** 2)) + .12) say('杯子太斜，要溢出來了，放平一點。');
   else if (cup.on && now.q && hand.up < .4 && hand.clear > .12) say('杯子往拉花缸那邊斜，液面才靠得到缸嘴。');
-  else if (hand.far && net.jug && net.wait && mode === 'free') say('手機歸零中，照手機上的圖拿正、停一秒。');
+  else if (hand.far && net.jug && net.wait && mode === 'free') say('先看手機：照上面的圖拿正、停一秒，就會歸零。');
   else if (hand.on && hand.out && mode === 'free') say('缸嘴在杯子外面。');
   else if (hand.far && !net.jug && mode === 'free') say('等拉花缸：另一支手機開這一頁，按「用手機當拉花缸」。');
   else if (mode === 'free' && now.q) { const up = sim.float(now.h, now.q); say(sim.fill >= 1 ? '滿杯了，按「換一杯」。' : now.h < .3 && up < .4 ? '液面還太低，奶泡會沉下去，先高倒融合。' : up > .5 ? '奶泡浮上來了：停著是一團，擺動就有層次。' : sim.fill < .58 ? '融合中，繞著圈倒。' : '六分滿了，可以壓低鋪白。'); }
