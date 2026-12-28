@@ -271,13 +271,16 @@ function share(t) {                                                             
 
 // ---------- 相機定位（AR）：Android 的 Chrome 才有，量得到真正的高低和前後左右 ----------
 const ar = { can: false, session: null, gl: null, space: null, zero: null, now: null, path: 0, last: 0, seen: 0, msg: '', still: null, told: null };
-const SPOUT = .05, OVER = .03, UNIT = .045;                                                 // 公尺：缸嘴在鏡頭左邊多遠、歸零時缸嘴離液面多高、模擬的 1 是多長。shortcut: SPOUT 是多數手機的估計值，量出來偏掉再做校正
+const OVER = .03, UNIT = .045, SWAY = .3;                                                   // 公尺：歸零時缸嘴離液面多高、模擬的 1 是多長。SWAY：快速擺動最多擺多寬（模擬單位，約 13 公釐，跟示範的葉子一樣）
+// 傾斜時手機繞著手轉，頂端的角落會甩開 5 公分。改追「轉的時候不動的那一點」，缸嘴才會留在原地倒。
+// 從鏡頭往右、往上、往自己幾公尺，由實機錄的除錯檔算出（src/pivot.py）。shortcut: 只量過一支手機、一種握法，別人差很多時再改成歸零時現場量
+const GRIP = [-.022, -.067, .02];
 Promise.resolve(navigator.xr?.isSessionSupported('immersive-ar')).then(y => { ar.can = !!y; $('dbg').hidden = !y; }).catch(() => {});
 const spin = (q, [x, y, z]) => { const a = 2 * (q.y * z - q.z * y), b = 2 * (q.z * x - q.x * z), c = 2 * (q.x * y - q.y * x); return [x + q.w * a + q.y * c - q.z * b, y + q.w * b + q.z * a - q.x * c, z + q.w * c + q.x * b - q.y * a]; };
-// 鏡頭姿勢 → 缸嘴位置、往左傾幾度、往後仰幾度、面向。a＝螢幕自動旋轉的角度，轉回來才是手機本身
+// 鏡頭姿勢 → 握點位置（當作缸嘴的位置）、往左傾幾度、往後仰幾度、面向。a＝螢幕自動旋轉的角度，轉回來才是手機本身
 function spout(p, q, a) {
   a /= 57.296; const X = spin(q, [1, 0, 0]), Y = spin(q, [0, 1, 0]), f = spin(q, [0, 0, -1]), n = Math.hypot(f[0], f[2]) || 1, right = X.map((v, i) => v * Math.cos(a) + Y[i] * Math.sin(a)), top = Y.map((v, i) => v * Math.cos(a) - X[i] * Math.sin(a));
-  return { at: [p.x, p.y, p.z].map((v, i) => v - right[i] * SPOUT), lean: Math.atan2(right[1], top[1]), back: Math.asin(clamp(f[1], -1, 1)), face: [f[0] / n, 0, f[2] / n] };
+  return { at: [p.x, p.y, p.z].map((v, i) => v + right[i] * GRIP[0] + top[i] * GRIP[1] - f[i] * GRIP[2]), lean: Math.atan2(right[1], top[1]), back: Math.asin(clamp(f[1], -1, 1)), face: [f[0] / n, 0, f[2] / n] };
 }
 function readAR(ms, f) {
   const t = ms / 1000, dt = clamp(t - ar.last, .004, .1), g = ar.gl, pose = f.getViewerPose(ar.space), ok = !!pose && !pose.emulatedPosition; ar.last = t;
@@ -287,7 +290,9 @@ function readAR(ms, f) {
   const ready = !!ar.zero && !lost; if (ready !== ar.told) { ar.told = ready; net.tell({ ready }); }
   if (ok && ar.zero) {
     const { at, face } = ar.zero, d = ar.now.at.map((v, i) => v - at[i]), right = d[2] * face[0] - d[0] * face[2], front = d[0] * face[0] + d[2] * face[2];
-    hand.roll = ar.now.lean; hand.fx = 0; hand.along = clamp(-right / UNIT, -2, 2); hand.up = hand.goal = clamp((d[1] + OVER) / UNIT, .09, 2.2); sway(clamp(-front / UNIT, -2, 2), t, dt);   // 缸嘴朝左，所以往左＝往前推；朝自己拉＝往旁邊
+    hand.roll = ar.now.lean; hand.fx = 0; hand.along = clamp(-right / UNIT, -2, 2); hand.up = hand.goal = clamp((d[1] + OVER) / UNIT, .09, 2.2); sway(clamp(-front / UNIT, -2, 2), t, dt);
+    hand.side = hand.slow + SWAY * Math.tanh((hand.side - hand.slow) / SWAY);                 // 拿手機快速擺動會比真的拉花大好幾倍，收小；小幅度照原樣
+    // 缸嘴朝左，所以往左＝往前推；朝自己拉＝往旁邊
   } else if (lost || !ar.zero) hand.roll *= .9;                                              // 看不到就放正，不會一直倒
   if (dbg.on) debug(t, pose);
   share(t);
@@ -325,7 +330,7 @@ function debug(t, pose) {
 }
 function debugDone() {
   const a = dbg.rows, tilt = a.filter(r => r[1] === 2), sec = a.length ? a.at(-1)[0] / 1000 : 0, off = Math.max(0, ...tilt.map(r => Math.hypot(r[11] - tilt[0][11], r[12] - tilt[0][12], r[13] - tilt[0][13]))) / 10; dbg.on = false; dbg.told = ''; net.tell({ dbg: null });
-  dbg.file = new File([`# latte debug 1\n# ${navigator.userAgent}\n# screen ${screen.width}x${screen.height} dpr ${devicePixelRatio} spout ${SPOUT} over ${OVER} unit ${UNIT} linked ${!!net.mug}\n# zero ${JSON.stringify(ar.zero)}\nms,step,ok,x,y,z,qx,qy,qz,qw,screenAngle,dx,dy,dz,lean,up,along,side,q\n` + a.map(r => r.join()).join('\n')], 'latte-debug.csv', { type: 'text/csv' });
+  dbg.file = new File([`# latte debug 1\n# ${navigator.userAgent}\n# screen ${screen.width}x${screen.height} dpr ${devicePixelRatio} grip ${GRIP} over ${OVER} unit ${UNIT} linked ${!!net.mug}\n# zero ${JSON.stringify(ar.zero)}\nms,step,ok,x,y,z,qx,qy,qz,qw,screenAngle,dx,dy,dz,lean,up,along,side,q\n` + a.map(r => r.join()).join('\n')], 'latte-debug.csv', { type: 'text/csv' });
   $('dbgSay').textContent = a.length < 30 ? '還沒錄到東西就結束了，請再錄一次。' : `${Math.round(sec)} 秒，每秒 ${(a.length / sec).toFixed(0)} 次，看不清楚 ${a.filter(r => r[2] !== 1).length} 次。\n原地傾斜時，缸嘴跑了 ${off.toFixed(1)} 公分。\n\n檔案只有手機的位置和角度，沒有相機畫面。`; $('dbgSend').disabled = a.length < 30; $('dbgBox').showModal();
 }
 $('dbg').onclick = async () => { $('dbg').closest('details').open = false; dbg.t0 = 0; dbg.rows = []; if (ar.session) { dbg.on = true; return rezero(); } try { await startAR(); dbg.on = true; } catch (e) { say(`相機定位開不起來（${e.name}），沒辦法錄。`); } };

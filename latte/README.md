@@ -10,7 +10,7 @@
 - **支援 ARCore 的 Android**：用後鏡頭定位，高低和前後左右都跟著手走。每杯開始前照畫面上的圖把手機拿正、停一秒，就會自動歸零。
 - **iPhone 和其他手機**：用動作感應器，高低只有兩段，慢慢推要用拇指滑。
 
-動作對不起來時，在「微調、感應器與連線」按「錄除錯資料」，照畫面做約一分鐘，會存成 `latte-debug.csv`。用 `python3 src/pivot.py latte-debug.csv` 可以算出傾斜時手的支點。
+動作對不起來時，在「微調、感應器與連線」按「錄除錯資料」，照畫面做約一分鐘，會存成 `latte-debug.csv`。用 `python3 src/pivot.py latte-debug.csv` 可以算出傾斜時手的支點，填進 `src/page.html` 的 `GRIP`。
 
 ## 資料去哪裡
 
