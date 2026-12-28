@@ -137,10 +137,13 @@ footer{position:relative}
       <label>擺動幅度 <input id="fA" type="range" min=".03" max=".16" step=".005" value=".075"><output></output></label>
       <label>擺動速度 <input id="fF" type="range" min="1.5" max="5" step=".1" value="3"><output></output></label>
       <div style="display:flex;gap:8px"><button id="sensor" aria-pressed="false" style="flex:1">用手機當拉花缸</button><button id="mug" aria-pressed="false" style="flex:1">用手機當咖啡杯</button></div>
+      <button id="dbg" hidden>錄除錯資料（約 1 分鐘）</button>
       <p id="why" style="margin:0;font-size:14px;color:var(--dim)">手機就是拉花缸：直立、螢幕朝自己，左上角是缸嘴，往左傾就會倒奶，奶越少要傾越多。支援的 Android 手機會用相機定位，高低、前後左右都跟著手走；其他手機只分高倒、低倒，慢慢推用拇指滑。<br>兩台一起用：同一個 Claude 帳號在兩台都開這一頁，其中一支當拉花缸，另一台就會變成咖啡杯。</p>
     </div>
   </details>
 </footer>
+<style>#dbgBox{width:min(340px,calc(100vw - 28px));padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink)}#dbgBox::backdrop{background:#120a08cc}#dbgBox h2{margin:0;font-size:22px}#dbgBox p{margin:10px 0;white-space:pre-line}#dbgBox div{display:flex;gap:10px}#dbgBox button{flex:1;background:var(--bg)}</style>
+<dialog id="dbgBox" aria-labelledby="dbgTitle"><h2 id="dbgTitle">錄好了</h2><p id="dbgSay"></p><div><button id="dbgSend">傳檔案</button><button id="dbgClose">關閉</button></div></dialog>
 <script>
 /*CORE*/
 </script>
@@ -269,7 +272,7 @@ function share(t) {                                                             
 // ---------- 相機定位（AR）：Android 的 Chrome 才有，量得到真正的高低和前後左右 ----------
 const ar = { can: false, session: null, gl: null, space: null, zero: null, now: null, path: 0, last: 0, seen: 0, msg: '', still: null, told: null };
 const SPOUT = .05, OVER = .03, UNIT = .045;                                                 // 公尺：缸嘴在鏡頭左邊多遠、歸零時缸嘴離液面多高、模擬的 1 是多長。shortcut: SPOUT 是多數手機的估計值，量出來偏掉再做校正
-Promise.resolve(navigator.xr?.isSessionSupported('immersive-ar')).then(y => ar.can = !!y).catch(() => {});
+Promise.resolve(navigator.xr?.isSessionSupported('immersive-ar')).then(y => { ar.can = !!y; $('dbg').hidden = !y; }).catch(() => {});
 const spin = (q, [x, y, z]) => { const a = 2 * (q.y * z - q.z * y), b = 2 * (q.z * x - q.x * z), c = 2 * (q.x * y - q.y * x); return [x + q.w * a + q.y * c - q.z * b, y + q.w * b + q.z * a - q.x * c, z + q.w * c + q.x * b - q.y * a]; };
 // 鏡頭姿勢 → 缸嘴位置、往左傾幾度、往後仰幾度、面向。a＝螢幕自動旋轉的角度，轉回來才是手機本身
 function spout(p, q, a) {
@@ -286,6 +289,7 @@ function readAR(ms, f) {
     const { at, face } = ar.zero, d = ar.now.at.map((v, i) => v - at[i]), right = d[2] * face[0] - d[0] * face[2], front = d[0] * face[0] + d[2] * face[2];
     hand.roll = ar.now.lean; hand.fx = 0; hand.along = clamp(-right / UNIT, -2, 2); hand.up = hand.goal = clamp((d[1] + OVER) / UNIT, .09, 2.2); sway(clamp(-front / UNIT, -2, 2), t, dt);   // 缸嘴朝左，所以往左＝往前推；朝自己拉＝往旁邊
   } else if (lost || !ar.zero) hand.roll *= .9;                                              // 看不到就放正，不會一直倒
+  if (dbg.on) debug(t, pose);
   share(t);
 }
 // 帶著人歸零：先左右移動認識環境 → 照圖拿正 → 停一秒就自動歸零，不用按
@@ -305,9 +309,31 @@ const rezero = () => { if (ar.session) ar.zero = ar.still = null; };
 async function startAR() {
   const s = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'dom-overlay'], domOverlay: { root: document.body } });
   try { ar.gl ||= document.createElement('canvas').getContext('webgl', { xrCompatible: true }); s.updateRenderState({ baseLayer: new XRWebGLLayer(s, ar.gl) }); ar.space = await s.requestReferenceSpace('local'); } catch (e) { s.end().catch(() => {}); throw e; }
-  s.addEventListener('end', () => { ar.session = null; ar.told = null; guide(''); net.tell({ ready: null }); document.body.classList.remove('xr'); loop(); if (hand.on && !hand.far) grip(false); });
+  s.addEventListener('end', () => { ar.session = null; ar.told = null; guide(''); net.tell({ ready: null }); document.body.classList.remove('xr'); loop(); if (hand.on && !hand.far) grip(false); if (dbg.on) debugDone(); });
   Object.assign(ar, { session: s, zero: null, still: null, from: null, done: 0, told: null, now: null, path: 0, seen: performance.now() / 1000 + 3 }); hand.u0 = [0, 1, 0]; document.body.classList.add('xr'); $('sensor').closest('details').open = false; grip(true); loop();
 }
+
+// ---------- 除錯錄製：帶著人做幾個動作，把鏡頭給的原始姿勢存成檔案，之後可以整段重播 ----------
+const dbg = { on: false, t0: 0, rows: [], file: null, told: '', gap: 3, steps: [[3, '拿正不動'], [9, '在原地往左傾、轉正，做 3 次'], [8, '抬高、放低，做 3 次'], [8, '往左、往右、往前、往後推'], [6, '像拉葉子那樣快速左右擺'], [15, '照平常的樣子拉一杯']] };
+function debug(t, pose) {
+  if (!ar.zero || t < ar.done) { dbg.t0 = 0; dbg.rows = []; return; } dbg.t0 ||= t;         // 歸零完才開始錄；中途重新歸零就重錄
+  let s = t - dbg.t0, k = 0; while (k < dbg.steps.length && s >= dbg.steps[k][0] + dbg.gap) s -= dbg.steps[k++][0] + dbg.gap; if (k === dbg.steps.length) return ar.session.end();
+  const [sec, what] = dbg.steps[k], go = s >= dbg.gap, p = pose?.transform.position, q = pose?.transform.orientation, mm = v => Math.round(v * 1000), d = ar.now.at.map((v, i) => mm(v - ar.zero.at[i])), m = net.mug?.presence;
+  dbg.rows.push([mm(t - dbg.t0), go ? k + 1 : 0, !pose ? 0 : pose.emulatedPosition ? 2 : 1, ...(pose ? [p.x, p.y, p.z].map(mm).concat([q.x, q.y, q.z, q.w].map(v => +v.toFixed(4))) : Array(7).fill('')), screen.orientation?.angle || 0, ...d, Math.round(ar.now.lean * 57.296), ...[hand.up, hand.along, hand.side].map(v => +(v * 4.5).toFixed(1)), +Number(m ? m.q === true : now.q).toFixed(2)]);
+  if (t - ar.seen <= .3) guide(what, go ? `${k + 1}／${dbg.steps.length}，開始` : `${k + 1}／${dbg.steps.length}，準備 ${Math.ceil(dbg.gap - s)}`, go ? (s - dbg.gap) / sec : 0, go ? 'good' : '');
+  const say = (go ? '開始：' : '準備：') + what; if (say !== dbg.told) { dbg.told = say; net.tell({ dbg: say }); }
+}
+function debugDone() {
+  const a = dbg.rows, tilt = a.filter(r => r[1] === 2), sec = a.length ? a.at(-1)[0] / 1000 : 0, off = Math.max(0, ...tilt.map(r => Math.hypot(r[11] - tilt[0][11], r[12] - tilt[0][12], r[13] - tilt[0][13]))) / 10; dbg.on = false; dbg.told = ''; net.tell({ dbg: null });
+  dbg.file = new File([`# latte debug 1\n# ${navigator.userAgent}\n# screen ${screen.width}x${screen.height} dpr ${devicePixelRatio} spout ${SPOUT} over ${OVER} unit ${UNIT} linked ${!!net.mug}\n# zero ${JSON.stringify(ar.zero)}\nms,step,ok,x,y,z,qx,qy,qz,qw,screenAngle,dx,dy,dz,lean,up,along,side,q\n` + a.map(r => r.join()).join('\n')], 'latte-debug.csv', { type: 'text/csv' });
+  $('dbgSay').textContent = a.length < 30 ? '還沒錄到東西就結束了，請再錄一次。' : `${Math.round(sec)} 秒，每秒 ${(a.length / sec).toFixed(0)} 次，看不清楚 ${a.filter(r => r[2] !== 1).length} 次。\n原地傾斜時，缸嘴跑了 ${off.toFixed(1)} 公分。\n\n檔案只有手機的位置和角度，沒有相機畫面。`; $('dbgSend').disabled = a.length < 30; $('dbgBox').showModal();
+}
+$('dbg').onclick = async () => { $('dbg').closest('details').open = false; dbg.t0 = 0; dbg.rows = []; if (ar.session) { dbg.on = true; return rezero(); } try { await startAR(); dbg.on = true; } catch (e) { say(`相機定位開不起來（${e.name}），沒辦法錄。`); } };
+$('dbgSend').onclick = async () => {
+  try { if (navigator.canShare?.({ files: [dbg.file] })) return await navigator.share({ files: [dbg.file] }); } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(dbg.file); a.download = dbg.file.name; a.click(); $('dbgSay').textContent = '檔案存到「下載」了：latte-debug.csv';
+};
+$('dbgClose').onclick = () => $('dbgBox').close();
 
 // 手機當咖啡杯：螢幕朝上平放＝杯子放平，上緣那一側就是拉花缸進來的方向
 const cup = { on: false, u: [0, 0, 1], sign: 0, yaw: 0, last: 0 };
@@ -364,7 +390,7 @@ const net = {
     if (from) net.hear(from.presence); else net.jug = null;
   },
   hear(p) {
-    net.wait = p.ready === false;
+    net.wait = p.ready === false; net.dbg = typeof p.dbg === 'string' ? p.dbg.slice(0, 40) : '';
     for (const r of Array.isArray(p.s) ? p.s.slice(-12) : []) if (Array.isArray(r) && r.length === 6 && r.every(Number.isFinite) && !(r[0] <= net.q.at(-1)?.[0])) { net.q.push(r); net.heard = performance.now() / 1000; }
     if (net.q.length > 300) net.q.splice(0, 200);                                             // 看示範時沒在用，別一直堆
     if (Array.isArray(p.act) && p.act[0] !== net.act) { net.act = p.act[0]; const k = p.act[1]; if (REMOTE.includes(k)) $(k).click(); else if (k === -1 || Number.isInteger(k) && DEMOS[k]) choose(k); }
@@ -486,6 +512,7 @@ function frame(ms) {
   // 提示與該按哪一顆
   let cue = -1; const src = mode === 'follow' ? DEMOS[pick].p : mode === 'tape' && tape !== rec ? tape : null;
   if (src) { const a = clock > src.length / 30 && mode === 'tape' ? [0, 0, .9, 0] : at(src, Math.max(0, clock) + (mode === 'follow' ? .12 : 0)); if (clock < 0) a[3] = 0; cue = kind(a); if (cue === 1 && wag(src, clock)) cue = 2; say(cue < 0 ? clock < 0 ? '準備' : clock > src.length / src.hz ? '完成，拿開拉花缸' : '停手，移到下一個位置' : cue === 1 && DEMOS[pick].tip || STAGE[cue]); }
+  else if (hand.far && net.jug && !net.wait && net.dbg) say('錄製中，' + net.dbg);
   else if (cup.on && cupTilt().tl > Math.asin(Math.sqrt(1 - sim.radius ** 2)) + .12) say('杯子太斜，要溢出來了，放平一點。');
   else if (cup.on && now.q && hand.up < .4 && hand.clear > .12) say('杯子往拉花缸那邊斜，液面才靠得到缸嘴。');
   else if (hand.far && net.jug && net.wait && mode === 'free') say('先看手機：照上面的圖拿正、停一秒，就會歸零。');
@@ -498,7 +525,7 @@ function frame(ms) {
 const next = f => ar.session ? ar.session.requestAnimationFrame(f) : requestAnimationFrame(f); let beat = 0;
 function loop() { const n = ++beat, go = (ms, f) => { if (n !== beat) return; next(go); if (f && ar.session) readAR(ms, f); frame(ms); }; next(go); }
 choose(0); size(); loop();
-self.latte = { net, ar, cup, onCup, tilt: cupTilt, get sim() { return sim; }, tick, me, hand, grip, onMotion, choose, get mode() { return mode; }, get now() { return now; }, get scene() { return scene; }, get moves() { return moves; }, cam, DEMOS };
+self.latte = { net, ar, dbg, cup, onCup, tilt: cupTilt, get sim() { return sim; }, tick, me, hand, grip, onMotion, choose, get mode() { return mode; }, get now() { return now; }, get scene() { return scene; }, get moves() { return moves; }, cam, DEMOS };
 }
 </script>
 </body>
