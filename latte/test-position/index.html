@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>拉花缸定位測試</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1e1210;--panel:#33211b;--line:#57392e;--ink:#fff5e8;--dim:#d0b8a7;--blue:#4b86ff;--crema:#e79c2d}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:56px;padding:0 14px;font-weight:600}
+button:disabled{opacity:.45}button.go{background:var(--blue);border-color:var(--blue);color:#fff}
+#intro{max-width:480px;margin:0 auto;padding:24px 18px 40px;display:grid;gap:16px}
+h1{margin:0;font-size:28px;line-height:1.15;font-weight:800}h2{margin:8px 0 0;font-size:18px}
+p,ol{margin:0}ol{padding-left:1.4em;display:grid;gap:6px}#intro p{color:var(--dim)}
+#past{white-space:pre-wrap;background:var(--panel);border-radius:12px;padding:12px;color:var(--ink)!important}
+#ar{display:none}#ar.on{display:block}
+#hud{display:grid;position:fixed;inset:0;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:8px;padding:14px;background:#1e1210c9;color:var(--ink)}
+#state{font-size:15px;color:var(--dim)}#state.bad{color:#ffb4a0;font-weight:600}
+#big{display:flex;align-items:baseline;gap:10px}#big b{font-size:72px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+#view{width:100%;height:100%;display:block}
+#rest{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}#rest b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}#rest span{font-size:14px;color:var(--dim)}
+#log{min-height:24px;font-size:15px}
+#keys{display:grid;grid-template-columns:1fr 1fr 72px;gap:8px}
+</style>
+</head>
+<body>
+<main id="intro">
+  <h1>拉花缸定位測試</h1>
+  <p>測手機能不能用相機量出拉花缸的高低和位置。相機畫面只在手機裡用來定位，不會傳出去。</p>
+  <button id="start" class="go" disabled>檢查手機中…</button>
+  <p id="why" role="status"></p>
+  <h2>怎麼測</h2>
+  <ol>
+    <li>桌上放一個杯子。手機直立、螢幕朝自己，右手握右側下半部，不要遮到後鏡頭。</li>
+    <li>慢慢左右移動幾秒，讓它認識環境。</li>
+    <li>左上角碰一下杯子中央，按「歸零」。</li>
+    <li>抬高、放低、往左傾，看數字對不對。再照平常拉花的動作做 20 秒。</li>
+    <li>左上角碰回同一點，按「放回原位」，就會記下偏了多少。</li>
+  </ol>
+  <h2 id="pastH" hidden>結果</h2>
+  <p id="past" hidden></p>
+  <button id="copy" hidden>複製結果</button>
+</main>
+<div id="ar"><div id="hud">
+  <div id="state" role="status">慢慢左右移動手機，讓它認識環境</div>
+  <div id="big"><b id="up">–</b><span>公分高</span></div>
+  <canvas id="view" aria-label="左邊從上往下看缸嘴的位置，右邊是高度"></canvas>
+  <div><div id="rest"><div><b id="side">–</b><span>左右 公分</span></div><div><b id="fwd">–</b><span>前後 公分</span></div><div><b id="lean">–</b><span>往左傾</span></div></div><div id="log"></div></div>
+  <div id="keys"><button id="zero" class="go">歸零</button><button id="back" disabled>放回原位</button><button id="end">結束</button></div>
+</div></div>
+<script>
+{
+const $ = id => document.getElementById(id), why = t => $('why').textContent = t;
+// 缸嘴在手機左上角，但 AR 給的是後鏡頭的位置（多數手機在正面看的右上角），所以要往左補。shortcut: 固定 5 公分，寬度差很多的手機會有誤差，要更準再做校正
+const SPOUT = .05;
+const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const turn = (q, [x, y, z]) => { const tx = 2 * (q.y * z - q.z * y), ty = 2 * (q.z * x - q.x * z), tz = 2 * (q.x * y - q.y * x); return [x + q.w * tx + q.y * tz - q.z * ty, y + q.w * ty + q.z * tx - q.x * tz, z + q.w * tz + q.x * ty - q.y * tx]; };
+// 鏡頭姿勢 → 缸嘴位置、傾斜角、面向。a＝螢幕自動旋轉了幾度，要轉回來才是手機本身
+function spout(p, q, a) {
+  a /= 57.296; const X = turn(q, [1, 0, 0]), Y = turn(q, [0, 1, 0]), right = add(X.map(v => v * Math.cos(a)), Y, Math.sin(a)), top = add(Y.map(v => v * Math.cos(a)), X, -Math.sin(a));
+  const f = turn(q, [0, 0, -1]), n = Math.hypot(f[0], f[2]) || 1; return { at: add([p.x, p.y, p.z], right, -SPOUT), lean: Math.atan2(right[1], top[1]) * 57.296, face: [f[0] / n, 0, f[2] / n] };
+}
+// 以歸零那一刻的位置和面向為準，換成 [左右, 高, 前後] 公分
+const from = (z, s) => { const d = add(s.at, z.at, -1), f = z.face; return [dot(d, [-f[2], 0, f[0]]) * 100, d[1] * 100, dot(d, f) * 100]; };
+
+let session = null, zero = null, now = null, t0 = 0, lost = 0, seen = 0, bad = false, trail = [], rows = [], times = [];
+const c = $('view'), g = c.getContext('2d');
+function draw(v) {
+  const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), W = r.width, H = r.height; if (c.width !== Math.round(W * d)) { c.width = W * d; c.height = H * d; }
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); const cx = W * .38, cy = H / 2 + 6, k = Math.min(W * .34, H / 2 - 24) / 9;                    // 杯子半徑 4.5 公分，畫面看得到 9 公分
+  g.font = '13px "Noto Sans TC",sans-serif'; g.fillStyle = '#d0b8a7'; g.textAlign = 'center'; g.fillText('從上面看', cx, 14); g.fillText('高度', W - 46, 14);
+  g.lineWidth = 6; g.strokeStyle = '#f3ede4'; g.fillStyle = '#c97b1c'; g.beginPath(); g.arc(cx, cy, 4.5 * k, 0, 7); g.fill(); g.stroke();
+  const y0 = H - 16, y1 = 30, Y = cm => y0 - Math.min(20, Math.max(-1, cm)) / 20 * (y0 - y1), bx = W - 46; g.lineWidth = 1; g.strokeStyle = '#80594a'; g.textAlign = 'right'; g.fillStyle = '#d0b8a7';
+  for (const cm of [0, 5, 10, 15, 20]) { g.beginPath(); g.moveTo(bx - 8, Y(cm)); g.lineTo(bx + 26, Y(cm)); g.stroke(); g.fillText(cm, bx - 13, Y(cm) + 4); }
+  if (!v) return; const pt = q => [cx + q[0] * k, cy - q[2] * k];
+  g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = '#4b86ff'; g.beginPath(); for (const q of trail) g.lineTo(...pt(q)); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(...pt(v), 8, 0, 7); g.fill(); g.fillStyle = '#4b86ff'; g.fillRect(bx, Y(v[1]), 18, Math.max(2, Y(0) - Y(v[1]))); g.fillStyle = '#fff'; g.fillRect(bx - 6, Y(v[1]) - 2, 30, 4);
+}
+const num = v => (v > -.05 && v < .05 ? 0 : v).toFixed(1);
+function frame(t, f) {
+  if (!session) return; session.requestAnimationFrame(frame); const layer = session.renderState.baseLayer; gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const pose = f.getViewerPose(space), ok = pose && !pose.emulatedPosition; seen++; times.push(t); while (times[0] < t - 1000) times.shift();
+  if (!ok && !bad && zero) lost++; bad = !ok; $('state').classList.toggle('bad', bad);
+  if (!ok) { $('state').textContent = '看不清楚環境，位置暫時不準。別遮到鏡頭，或對著有東西的地方'; $('zero').disabled = true; $('back').disabled = true; return; }
+  $('zero').disabled = false; $('back').disabled = !zero; now = spout(pose.transform.position, pose.transform.orientation, screen.orientation?.angle || 0); $('lean').textContent = Math.round(now.lean) + '°';
+  $('state').textContent = (zero ? '定位中' : '左上角碰一下杯子中央，按「歸零」') + `，每秒 ${times.length} 次`; if (!zero) return draw();
+  const v = from(zero, now); trail.push([...v, t]); while (trail[0][3] < t - 2500) trail.shift(); $('side').textContent = num(v[0]); $('up').textContent = num(v[1]); $('fwd').textContent = num(v[2]); draw(v);
+}
+$('zero').onclick = () => { zero = now; t0 = performance.now(); lost = 0; trail = []; $('log').textContent = '歸零了。做完動作碰回同一點，按「放回原位」。'; };
+$('back').onclick = () => { const v = from(zero, now), row = `${Math.round((performance.now() - t0) / 1000)} 秒後偏 ${num(Math.hypot(...v))} 公分（高低 ${num(v[1])}、左右 ${num(v[0])}、前後 ${num(v[2])}），中斷 ${lost} 次`; rows.push(row); $('log').textContent = row; };
+$('end').onclick = () => session?.end();
+$('copy').onclick = () => navigator.clipboard.writeText($('past').textContent).then(() => $('copy').textContent = '已複製', () => why('複製不了，請直接長按選取結果。'));
+
+let gl = null, space = null;
+$('start').onclick = async () => {
+  $('start').disabled = true; why('');
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'dom-overlay'], domOverlay: { root: $('ar') } });
+    session.addEventListener('end', () => { session = null; zero = null; $('ar').classList.remove('on'); $('start').disabled = false; if (rows.length) { $('past').textContent = rows.join('\n') + `\n每秒 ${times.length} 次`; $('past').hidden = $('pastH').hidden = $('copy').hidden = false; $('copy').textContent = '複製結果'; } });
+    $('ar').classList.add('on'); gl ||= document.createElement('canvas').getContext('webgl', { xrCompatible: true });
+    session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) }); space = await session.requestReferenceSpace('local'); session.requestAnimationFrame(frame);
+  } catch (e) {
+    session?.end().catch(() => {}); $('start').disabled = false;
+    why(e.name === 'NotAllowedError' ? '沒有允許使用相機。請按網址列左邊的圖示，允許相機後再試一次。' : `開不起來（${e.name}）。請更新 Chrome 和「Google Play 服務 - AR 適用」，再試一次；還是不行就把括號裡的字告訴我。`);
+  }
+};
+Promise.resolve(navigator.xr?.isSessionSupported('immersive-ar')).catch(() => false).then(yes => { $('start').disabled = !yes; $('start').textContent = yes ? '開始測試' : '這裡不能測'; if (!yes) why('這支手機或瀏覽器不支援 AR 定位。請用支援 ARCore 的 Android 手機，以新版 Chrome 打開。iPhone 目前不行。'); });
+self.test = { spout, from };
+}
+</script>
+</body>
+</html>
