@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>拉花練習台</title>
+<meta name="claude:search" content="拉花模擬器：從正上方看一杯咖啡，用按鈕或手機感應器控制拉花缸，流體模擬會畫出奶泡圖案。可以看愛心、葉子、天鵝、鬱金香、千層鬱金香的示範，跟著軌跡練習，拉完和示範比對。深咖啡色背景，白色咖啡杯，latte art simulator。">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1e1210;--panel:#33211b;--line:#57392e;--ink:#fff5e8;--dim:#d0b8a7;--blue:#4b86ff;--crema:#e79c2d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button:disabled{opacity:.4}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:8px;padding:8px 14px 4px}
+h1{font-size:22px;font-weight:800;line-height:1.1;margin:0;flex:1;white-space:nowrap}
+#picks{display:flex;gap:2px;overflow-x:auto;padding:4px 14px 6px;scrollbar-width:none}
+#picks button{flex:1 0 54px;min-height:0;padding:5px 4px 4px;font-size:13px;line-height:1.2;background:none;border-color:transparent}
+#picks img,#picks i{display:block;width:44px;height:44px;border-radius:50%;margin:0 auto 3px;background:#c97b1c;box-shadow:0 0 0 3px #efe8dd}
+#picks button[aria-pressed=true]{background:var(--panel);border-color:var(--blue);color:var(--ink)}
+#picks button[aria-pressed=true] img,#picks button[aria-pressed=true] i{box-shadow:0 0 0 3px var(--blue)}
+</style>
+<header>
+  <h1>拉花練習台</h1>
+  <button id="slow" aria-pressed="false">慢動作</button>
+  <button id="fresh">換一杯</button>
+</header>
+<nav id="picks" aria-label="選圖案"></nav>
+<style>
+#stage{position:relative;overflow:hidden;touch-action:none;cursor:grab}
+#tilt{position:absolute;inset:0}
+#cup{position:absolute;border-radius:50%;box-shadow:0 0 0 9px #f3ede4,0 0 0 11px #cfc4b6,0 14px 34px 8px #0009}
+#stage.v3 #cup{border-radius:0;box-shadow:none}#stage.v3 #ear,#stage:not(.v3) #turn{display:none}
+#turn{position:absolute;left:0;right:0;bottom:8px;margin:0;text-align:center;font-size:13px;color:var(--dim);pointer-events:none}
+#ear{position:absolute;background:none;border:16px solid #ece5da;border-radius:38%;box-shadow:0 12px 20px #0007}
+#over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:96px;font-weight:800;text-shadow:0 4px 24px #000a;pointer-events:none}
+#desk{position:relative}
+#top{position:absolute;left:18px;top:18px;width:min(30%,240px);aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 5px #f3ede4,0 8px 24px #000a;pointer-events:none}
+#away{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;padding:0 24px;background:var(--bg);pointer-events:none;z-index:1}
+#away b{font-size:64px;line-height:1;font-weight:800}#away p{margin:0;color:var(--dim)}#away.on{background:var(--crema);color:#2a1711}#away.on p{color:#2a1711}
+#peer{color:var(--crema)}
+#result{position:absolute;inset:auto 14px 0;min-height:100%;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;display:grid;grid-template-columns:76px 76px 1fr;grid-template-rows:1fr auto;gap:6px 12px;align-items:center;z-index:3}
+#close{grid-column:1/-1}
+#result img{width:76px;height:76px;border-radius:50%;display:block}
+#result figure{margin:0;text-align:center;font-size:13px;color:var(--dim)}
+#result b{display:block;font-size:34px;line-height:1.05;font-weight:800}
+#say{display:grid;grid-template-columns:1fr 104px;gap:12px;align-items:center;padding:6px 14px;min-height:54px}
+#say p{margin:0;line-height:1.35}
+#say label{font-size:13px;color:var(--dim)}
+#say meter{display:block;width:100%;height:10px;border-radius:5px;background:var(--panel);border:0}
+#say meter::-webkit-meter-bar{background:var(--panel);border:0;border-radius:5px;height:10px}
+#say meter::-webkit-meter-optimum-value{background:var(--crema);border-radius:5px}
+</style>
+<section id="stage" aria-label="咖啡杯，可拖曳移動缸嘴">
+  <div id="tilt"><div id="ear"></div><canvas id="cup" width="720" height="720"></canvas><canvas id="over"></canvas></div>
+  <canvas id="top" width="360" height="360" hidden aria-label="從正上方看的杯面"></canvas>
+  <div id="away" hidden><b id="pourNow">停</b><p>看另一台的畫面。這整塊用拇指滑：<br>左右＝前推後退，上下＝抬高壓低</p></div>
+  <p id="turn"></p>
+  <div id="count" hidden></div>
+</section>
+<div id="say"><p id="hint" role="status">選一個圖案，先按「看示範」。</p><label>滿杯程度<meter id="full" min="0" max="1" value="0"></meter></label></div>
+<style>
+#play{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;padding:0 14px;height:clamp(150px,25vh,220px)}
+#pad{position:relative;border-radius:18px;background:var(--panel);border:1px dashed #80594a;touch-action:none;display:grid;place-items:center;text-align:center;color:var(--dim);cursor:grab}
+#pad::after{content:"";position:absolute;width:30px;height:30px;border-radius:50%;background:var(--blue);left:calc(50% + var(--x,0)*42% - 15px);top:calc(50% + var(--y,0)*42% - 15px);opacity:.9}
+#pad span{position:absolute;bottom:8px;font-size:13px}
+#pour{display:grid;grid-template-columns:1fr 1fr;gap:8px;touch-action:none}
+#pour button{padding:4px;border-radius:16px;font-weight:600;line-height:1.25;touch-action:none}
+#pour small{display:block;font-weight:400;font-size:13px;color:var(--dim)}
+#pour .on{background:var(--ink);border-color:var(--ink);color:#2a1711}#pour .on small{color:#6d4c3d}
+#pour .cue{border:3px solid var(--blue)}
+#hand{display:grid;grid-template-columns:1fr auto;gap:10px;padding:0 14px}
+#hand .on{color:var(--crema)}
+#hand p{margin:0;align-self:center;font-size:14px;color:var(--dim)}
+#hand p b{color:var(--ink);font-size:17px}
+footer{padding:8px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+#acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#acts button{padding:0 4px;font-size:14px}
+#follow{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+details{margin-top:6px}summary{cursor:pointer;min-height:32px;padding-top:6px;color:var(--dim);font-size:14px}
+footer{position:relative}
+#fine{display:grid;gap:4px;position:absolute;inset:auto 0 100%;background:var(--bg);border-top:1px solid var(--line);padding:12px 14px;z-index:4}
+#fine label{display:grid;grid-template-columns:92px 1fr 64px;gap:10px;align-items:center;font-size:14px}
+#fine input{width:100%;height:32px;accent-color:var(--blue)}
+@media(max-height:700px){#picks img,#picks i{width:34px;height:34px}header{padding-top:4px}}
+@media(min-width:840px){body{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto auto auto auto 1fr}header,#picks,#say,#desk,footer{grid-column:2}#stage{grid-column:1;grid-row:1/-1}#fine{position:static;border:0;padding:4px 0}}
+</style>
+<main id="desk">
+<section id="play">
+  <div id="pad" aria-label="移動缸嘴"><span>拖這裡移動缸嘴</span></div>
+  <div id="pour">
+    <button data-k="0">高倒融合<small>按住倒</small></button><button data-k="1">低倒鋪白<small>貼近液面</small></button>
+    <button data-k="2">擺動鋪白<small>左右晃</small></button><button data-k="3">細流收尾<small>抬高往前</small></button>
+  </div>
+</section>
+<section id="hand" hidden>
+  <p>傾斜 <b id="tiltNow">0°</b>，<b id="tiltAt">30°</b> 開始倒<br>擺動 <b id="hz">0</b> 次/秒</p><button id="zero">校正</button>
+</section>
+  <div id="result" hidden>
+    <figure><img id="mine" alt="你拉的圖案">你的</figure>
+    <figure><img id="goal" alt="示範的圖案">示範</figure>
+    <div><b id="score"></b><span id="note"></span></div>
+    <button id="close" aria-label="關閉比對">知道了</button>
+  </div>
+</main>
+<footer>
+  <div id="acts"><button id="demo">看示範</button><button id="follow">跟著拉</button><button id="done">完成比對</button><button id="again">重播</button></div>
+  <details><summary>微調、感應器與連線 <span id="peer"></span></summary>
+    <div id="fine">
+      <label>流量 <input id="fQ" type="range" min=".6" max="1.3" step=".05" value="1"><output></output></label>
+      <label>擺動幅度 <input id="fA" type="range" min=".03" max=".16" step=".005" value=".075"><output></output></label>
+      <label>擺動速度 <input id="fF" type="range" min="1.5" max="5" step=".1" value="3"><output></output></label>
+      <div style="display:flex;gap:8px"><button id="sensor" aria-pressed="false" style="flex:1">用手機當拉花缸</button><button id="mug" aria-pressed="false" style="flex:1">用手機當咖啡杯</button></div>
+      <p id="why" style="margin:0;font-size:14px;color:var(--dim)">手機就是拉花缸：往左傾到奶碰到缸嘴就會流出來，奶越少要傾越多。轉手腕是擺動，抬起、放下是高倒、低倒，慢慢往前推或後退用拇指滑。<br>兩台一起用：同一個 Claude 帳號在兩台都開這一頁，其中一支當拉花缸，另一台就會變成咖啡杯。</p>
+    </div>
+  </details>
+</footer>
+<script>
+/*CORE*/
+</script>
+<script>
+{
+const DEMOS = /*DEMOS*/[];
+const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const store = { get(k) { try { return localStorage.getItem('latte2.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('latte2.' + k, v); } catch {} } };
+// 四個按鈕＝四種倒法：[高度, 流量, 是否擺動]，數值取自影片標註
+const POUR = [[.9, .5, 0], [.04, .75, 0], [.04, .72, 1], [.75, .36, 0]];
+const STAGE = ['高處繞圈，把奶融進咖啡', '壓低、貼近液面，讓奶泡浮上來', '左右擺動，一層一層鋪白', '抬高變細流，往前穿過去收尾'];
+
+let sim = LatteSim($('cup')), slowGpu = store.get('small');
+if (sim && slowGpu) sim = LatteSim($('cup'), 160, 640);
+if (!sim) { $('hint').textContent = '這個瀏覽器不支援 WebGL2 浮點材質，請換新版 Chrome 或 Safari。'; throw new Error('no webgl2'); }
+
+let pick = 0, mode = 'free', clock = 0, rec = [], tape = null, speedUp = 1, wait = 0;
+const me = { x: 0, y: -.1, h: .9, q: 0, tx: 0, ty: -.1, k: -1, ph: 0, ox: 0 };          // 使用者手上的拉花缸
+let now = { x: 0, y: -.1, h: .9, q: 0 };                                               // 這一刻實際倒的
+
+// ---------- 圖案選擇 ----------
+$('picks').innerHTML = `<button data-i="-1"><i></i>自由拉</button>` + DEMOS.map((d, i) => `<button data-i="${i}"><img src="${d.img}" alt="">${d.name}</button>`).join('');
+function mark() {
+  for (const b of $('picks').children) b.setAttribute('aria-pressed', +b.dataset.i === pick);
+  for (const id of ['demo', 'follow', 'done']) $(id).disabled = pick < 0;
+  keys[1].lastElementChild.textContent = DEMOS[pick]?.key || '貼近液面';                     // 天鵝的脖子要細線，這顆的流量會變小
+}
+function choose(i) {
+  pick = i; mark();
+  if (hand.far) cam.toAz = .6 - ang();
+  fresh(); say(i < 0 ? '自由拉：左手拖曳移動缸嘴，右手按住倒奶。' : `${DEMOS[i].name}：先看示範，再跟著拉。`);
+}
+$('picks').onclick = e => { const b = e.target.closest('button'); if (b) choose(+b.dataset.i); };
+const say = t => { if ($('hint').textContent !== t) $('hint').textContent = t; };
+
+const ang = () => (DEMOS[pick]?.ang || 0) / 57.296;                                     // 缸子伸進來的角度，天鵝是斜的
+function fresh() { hand.used = hand.yaw = hand.fx = hand.fy = hand.vx = hand.vy = 0; hand.along = -.1; hand.up = hand.goal = 1.47; cup.yaw = 0; solid(false); sim.reset(1); sim.ang = ang(); mode = 'free'; clock = 0; rec = []; tape = null; wait = 0; me.tx = me.x = 0; me.ty = me.y = -.1; me.k = -1; $('result').hidden = $('count').hidden = true; }
+$('fresh').onclick = () => { fresh(); say('新的一杯。先高倒融合，到六分滿再壓低。'); };
+$('slow').onclick = e => { speedUp = speedUp === 1 ? .5 : 1; e.currentTarget.setAttribute('aria-pressed', speedUp < 1); };
+// 示範與重播：3D 視角。拉花缸先進場，倒完退場，結束後停在 3D 讓人繼續轉著看
+const cam = { az: 0, el: 1.5, toAz: 0, toEl: 0 }; let v3 = false, demo = false, scene = null, moves = null;                          // demo＝示範或重播；手機模式也用 3D，但缸子跟著手機
+function solid(on) { demo = on; v3 = on || hand.on; $('stage').classList.toggle('v3', v3); $('turn').textContent = on || hand.far && !cup.on ? '拖曳轉視角' : hand.far ? '' : '拇指滑：左右＝前推後退，上下＝抬高壓低'; $('play').hidden = v3; $('hand').hidden = on || !hand.on; if (v3) scene ||= LatteScene(sim); size(); }
+function play(t) { fresh(); tape = t; mode = 'tape'; scene ||= LatteScene(sim); cam.roll = cam.fit = 0; moves = scene.track(t, t.hz, ang()); clock = -scene.LAND; cam.az = 0; cam.el = 1.5; cam.toAz = .6 - ang(); cam.toEl = .64; solid(true); }
+$('demo').onclick = () => { DEMOS[pick].p.hz = 30; play(DEMOS[pick].p); };
+$('follow').onclick = () => { fresh(); mode = 'follow'; wait = 3; };
+$('again').onclick = () => { if (rec.length < 30) return say('還沒有可以重播的紀錄，先拉一杯。'); const r = rec; r.hz = 60; play(r); rec = r; };
+$('done').onclick = compare; $('close').onclick = () => $('result').hidden = true;
+
+// ---------- 比對：容許位置差一點點，算白色部分的重疊 ----------
+function compare() {
+  solid(false);
+  const n = 48, raw = sim.foam(n), goal = Float32Array.from(DEMOS[pick].map, c => (c.charCodeAt(0) - 48) / 60);
+  const blur = m => m.map((_, i) => { let s = 0; for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) s += m[i + y * n + x] || 0; return s / 9; });
+  const a = blur(raw), b = blur(goal); let best = 0;
+  for (let dy = -3; dy < 4; dy++) for (let dx = -3; dx < 4; dx++) { let lo = 0, hi = 0; for (let i = 0; i < n * n; i++) { const v = a[i + dy * n + dx] || 0; lo += Math.min(v, b[i]); hi += Math.max(v, b[i]); } best = Math.max(best, lo / hi); }
+  const sum = m => m.reduce((s, v) => s + v, 0), more = sum(raw) / sum(goal);
+  const c = $('cup'), was = [c.width, c.height]; c.width = c.height = 720; sim.draw();                      // 手機模式的畫布不是正方形，先換成正上方拍一張
+  const t = document.createElement('canvas'); t.width = t.height = 200; t.getContext('2d').drawImage(c, 0, 0, 200, 200); [c.width, c.height] = was;
+  $('mine').src = t.toDataURL('image/jpeg', .85); $('goal').src = DEMOS[pick].img;
+  $('score').textContent = Math.round(best * 100) + '%'; $('note').textContent = '和示範重疊' + (more < .7 ? '，白色偏少：壓低一點、早一點鋪白' : more > 1.4 ? '，白色偏多：流量小一點、擺動快一點' : best < .45 ? '，白色夠了，位置再對準一點' : '');
+  $('result').hidden = false; mode = 'free'; me.k = -1; say('再拉一次會更準：按「跟著拉」，跟不上就開慢動作。');
+}
+
+// ---------- 按鈕與拖曳 ----------
+const drag = el => {
+  let id = null, px, py;
+  el.addEventListener('pointerdown', e => { if (id !== null ) return; id = e.pointerId; px = e.clientX; py = e.clientY; el.setPointerCapture(id); });
+  el.addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return; const s = 2 / Math.min(el.clientWidth, el.clientHeight) * (el.id === 'pad' ? 1 : .96);
+    if (hand.on && !hand.far && !demo) { nudge(e.clientX - px, py - e.clientY); px = e.clientX; py = e.clientY; return; }
+    if (v3) { cam.toAz -= (e.clientX - px) * .009; cam.toEl = clamp(cam.toEl + (e.clientY - py) * .007, .04, 1.53); px = e.clientX; py = e.clientY; return; }
+    me.tx += (e.clientX - px) * s; me.ty += (e.clientY - py) * s; px = e.clientX; py = e.clientY;
+    const r = Math.hypot(me.tx, me.ty), m = .97; if (r > m) { me.tx *= m / r; me.ty *= m / r; }
+  });
+  for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, e => { if (e.pointerId === id) id = null; });
+};
+// 拇指補慢動作：沿著畫面裡的水平＝前推後退，垂直＝抬高壓低（畫面已經跟著手機反轉，所以要轉回來）
+function nudge(x, y) { const c = Math.cos(cam.roll), s = Math.sin(cam.roll), k = scene.px * ($('cup').height / Hh) * 1.5; hand.along = clamp(hand.along - (c * x - s * y) * k, -.95, .95); hand.up = hand.goal = clamp(hand.up + (s * x + c * y) * k, .09, 1.47); }
+drag($('pad')); drag($('stage'));
+const keys = [...$('pour').children]; let finger = null;
+const hold = k => { if (hand.on) return; me.k = k; if (k >= 0 && (mode === 'tape' || v3)) { fresh(); me.k = k; } };
+$('pour').addEventListener('pointerdown', e => { e.preventDefault(); finger = e.pointerId; $('pour').setPointerCapture(finger); hold(keys.indexOf(e.target.closest('button'))); });
+$('pour').addEventListener('pointermove', e => { if (e.pointerId !== finger) return; const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('#pour button'); if (b) hold(keys.indexOf(b)); });
+for (const t of ['pointerup', 'pointercancel']) $('pour').addEventListener(t, e => { if (e.pointerId === finger) { finger = null; me.k = -1; } });
+const arrows = new Set();
+addEventListener('keydown', e => { if (e.key >= '1' && e.key <= '4') hold(e.key - 1); if (e.key.startsWith('Arrow') && e.target.type !== 'range') { arrows.add(e.key); e.preventDefault(); } });
+addEventListener('keyup', e => { if (e.key - 1 === me.k) me.k = -1; arrows.delete(e.key); });
+addEventListener('blur', () => { me.k = -1; arrows.clear(); });
+addEventListener('contextmenu', e => e.preventDefault());
+for (const [id, f] of [['fQ', v => Math.round(v * 100) + '%'], ['fA', v => (v * 45).toFixed(1) + ' mm'], ['fF', v => (+v).toFixed(1) + ' 次/秒']]) {
+  const i = $(id), o = i.nextElementSibling, s = store.get(id); if (s) i.value = s; const show = () => { o.textContent = f(i.value); store.set(id, i.value); }; i.oninput = show; show();
+}
+
+// ---------- 手機感應器：手機＝拉花缸 ----------
+const hand = { on: false, seen: 0, sign: 1, u: null, u0: null, near: null, right: null, roll: 0, lean: .12, yaw: 0, side: 0, slow: 0, along: -.1, up: 1.47, used: 0, clear: 0, goal: 1.47, bias: 0, rest: 0, fz: 0, vx: 0, vy: 0, vz: 0, fx: 0, fy: 0, last: 0, swings: [] };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = a => { const n = Math.hypot(...a) || 1; return a.map(v => v / n); }, flat = (a, u) => unit(a.map((v, i) => v - dot(a, u) * u[i]));   // flat＝拿掉垂直分量
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity, a0 = e.acceleration, w = e.rotationRate; if (!g || g.x === null) return;
+  const t = e.timeStamp / 1000, dt = clamp(t - hand.last, .004, .05); hand.last = t; hand.seen++;
+  const lin = a0 && a0.x !== null ? [a0.x, a0.y, a0.z] : [0, 0, 0]; let up = unit([g.x - lin[0], g.y - lin[1], g.z - lin[2]]);
+  if (!hand.u) hand.sign = up[1] + up[2] < 0 ? -1 : 1;                                        // iOS 的正負號和 Android 相反
+  up = up.map(v => v * hand.sign); const a = lin.map(v => v * hand.sign);
+  if (!hand.u) { hand.u = hand.u0 = up; hand.near = flat([0, -1, 1], up); hand.right = cross(up, hand.near); }   // 校正：記住現在的拿法。near＝朝向自己，平拿直拿都成立
+  const u = hand.u = unit(hand.u.map((v, i) => v + (up[i] - v) * (1 - Math.exp(-dt / .05))));
+  hand.roll = Math.atan2(dot(u, hand.right), dot(u, hand.u0));                                // 往左傾幾度＝拉花缸傾幾度
+  // 缸嘴左右擺：轉手腕用陀螺儀，直接晃用加速度積分兩次（加洩漏避免漂移）。shortcut: 慢速平移會被洩漏掉，改用拇指補
+  const near = flat(hand.near, u), right = cross(u, near), k = Math.exp(-dt / .3);
+  hand.vx = (hand.vx + dot(a, right) * dt) * k; hand.vy = (hand.vy + dot(a, near) * dt) * k; hand.fx = (hand.fx + hand.vx * dt) * k; hand.fy = (hand.fy + hand.vy * dt) * k;
+  if (w && w.alpha !== null) hand.yaw = (hand.yaw + dot([w.beta, w.gamma, w.alpha], u) * dt) * Math.exp(-dt / 8);
+  const old = hand.side - hand.slow; hand.side = 1.9 * Math.sin(hand.yaw / 57.296) + hand.fy / .045; hand.slow += (hand.side - hand.slow) * (1 - Math.exp(-dt / .4));
+  const dev = hand.side - hand.slow; if (old * dev < 0 && Math.abs(dev - old) / dt > .25) hand.swings.push(t); while (hand.swings[0] < t - 1) hand.swings.shift();
+  // 抬高、壓低：只認「明顯放低」和「明顯抬高」（約 4 公分以上），認到就平順移過去。連續算高度會飄，中間的高度用拇指調
+  const v = dot(a, u) - hand.bias, d = Math.exp(-dt / .5); hand.bias += v * (1 - Math.exp(-dt / 5)); hand.vz = (hand.vz + v * dt) * d; hand.fz = (hand.fz + hand.vz * dt) * d; hand.rest -= dt;
+  if (Math.abs(hand.fz) > .02 && hand.rest < 0) { hand.goal = hand.fz < 0 ? .09 : 1.47; hand.rest = .6; }
+  hand.up += (hand.goal - hand.up) * (1 - Math.exp(-dt / .14));
+  // 每次都附上最近幾筆，掉一兩包也補得回來
+  if (net.room) { net.sent.push([t, hand.roll, hand.side, hand.along - hand.fx / .045, hand.up, hand.swings.length / 2].map(v => +v.toFixed(4))); if (net.sent.length > 8) net.sent.shift(); net.tell({ s: net.sent }); }
+}
+// 手機當咖啡杯：螢幕朝上平放＝杯子放平，上緣那一側就是拉花缸進來的方向
+const cup = { on: false, u: [0, 0, 1], sign: 0, yaw: 0, last: 0 };
+function onCup(e) {
+  const g = e.accelerationIncludingGravity, w = e.rotationRate; if (!g || g.x === null) return;
+  const t = e.timeStamp / 1000, dt = clamp(t - cup.last, .004, .05), v = unit([g.x, g.y, g.z]); cup.last = t; hand.seen++; cup.sign ||= v[1] + v[2] < 0 ? -1 : 1;
+  cup.u = unit(cup.u.map((o, i) => o + (v[i] * cup.sign - o) * (1 - Math.exp(-dt / .12))));
+  if (w && w.alpha !== null) { const r = dot([w.beta, w.gamma, w.alpha], cup.u); if (Math.abs(r) > 1) cup.yaw += r * dt / 57.296; }   // 轉杯子；1°/秒以下當作感應器零點偏差
+}
+const num = v => Number.isFinite(v) ? v : 0;
+const cupTilt = () => cup.on ? { tl: Math.atan2(Math.hypot(cup.u[0], cup.u[1]), cup.u[2]), to: Math.atan2(-cup.u[0], -cup.u[1]) } : { tl: 0, to: 0 };       // 沒有感應器的裝置（電腦）就是放平不動
+async function sense(listen, go) {
+  const why = t => $('why').textContent = t;
+  try {
+    const p = await Promise.race([window.claude?.use?.('permissions'), new Promise(r => setTimeout(r, 4000))]);
+    if (p?.request) { store.set('hand', 1); await p.request(['motion']); }
+    if (self.DeviceMotionEvent?.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted') throw 0;
+  } catch { return why('感應器沒有授權。請用手機的 Chrome 或 Safari 開這一頁，允許「動作與方向」後再按一次。'); }
+  hand.seen = 0; hand.u = null; cup.sign = 0; addEventListener('devicemotion', listen); why('讀取感應器中…');
+  setTimeout(() => {
+    if (hand.seen < 5) { removeEventListener('devicemotion', listen); return why('這裡讀不到感應器（Claude App 和電腦都不行）。請用手機的 Chrome 或 Safari 開這一頁；按鈕模式不受影響。'); }
+    go(); $('sensor').closest('details').open = false;
+    Promise.resolve(document.documentElement.requestFullscreen?.()).then(() => screen.orientation.lock('portrait')).catch(() => say('先把手機的「自動旋轉」關掉，傾斜時畫面才不會轉走。'));
+  }, 1200);
+}
+// on＝手上有拉花缸；far＝拉花缸在另一台，這台是咖啡杯；mug＝這台是會傾斜的咖啡杯
+function grip(on, far = false, mug = false) {
+  hand.on = on; hand.far = on && far; cup.on = mug; if (!on || far) removeEventListener('devicemotion', onMotion); if (!mug) removeEventListener('devicemotion', onCup);
+  $('sensor').textContent = on && !far ? '改回按鈕' : '用手機當拉花缸'; $('sensor').setAttribute('aria-pressed', on && !far); $('mug').textContent = mug ? '改回按鈕' : '用手機當咖啡杯'; $('mug').setAttribute('aria-pressed', mug); $('zero').textContent = far && !mug ? '改回按鈕' : '校正';
+  fresh(); $('top').hidden = !hand.far || mug; if (far) { cam.fit = cam.roll = 0; cam.az = cam.toAz = .6 - ang(); cam.el = cam.toEl = .95; } if (on) navigator.wakeLock?.request('screen').catch(() => {});
+  net.meet();
+}
+$('sensor').onclick = () => hand.on && !hand.far ? grip(false) : sense(onMotion, () => { grip(true); $('why').textContent = '拿到舒服的姿勢後按「校正」，那就是拉花缸拿正的樣子。'; });
+$('mug').onclick = () => cup.on ? grip(false) : sense(onCup, () => { grip(true, true, true); $('why').textContent = '手機螢幕朝上就是杯子放平。上緣朝向拿拉花缸的手，往那邊斜，液面就會靠近缸嘴。'; });
+$('zero').onclick = () => { if (hand.far && !cup.on) return grip(false); cup.yaw = 0; hand.u = null; hand.roll = hand.vx = hand.vy = hand.vz = hand.fx = hand.fy = hand.fz = hand.yaw = 0; };
+
+// ---------- 兩台連線：同一個帳號開著這一頁的裝置自動配對，拉花缸送姿勢，咖啡杯跑模擬 ----------
+const REMOTE = ['fresh', 'slow', 'demo', 'follow', 'done', 'again'];                       // 拉花缸那支可以遙控的按鈕
+const net = {
+  room: null, peers: [], jug: null, mug: null, sent: [], q: [], t: 0, step: 0, lag: 0, heard: -9, act: null, said: '', told: '',
+  tell(p) { net.room?.presence(p).catch(() => {}); },
+  // 誰在：只認自己的裝置，而且畫面要開著
+  meet(peers = net.peers) {
+    net.peers = peers; const mine = peers.filter(p => p.isMe && !p.sameTab && p.presence.on === true), jug = hand.on && !hand.far;
+    const me = (jug ? 'jug' : 'cup') + document.visibilityState; if (me !== net.said) { net.said = me; net.tell({ role: jug ? 'jug' : 'cup', on: document.visibilityState === 'visible' }); }
+    const had = net.mug; net.mug = jug && mine.find(p => p.presence.role === 'cup') || null; if (had && !net.mug) say('另一台離線了，先看這支的畫面。'); const from = !jug && mine.find(p => p.presence.role === 'jug') || null;
+    $('peer').textContent = net.mug ? '已連上咖啡杯' : from ? '已連上拉花缸' : ''; $('away').hidden = !net.mug; if (net.mug) { now.q = 0; say('已連上，看另一台的畫面。這支的按鈕也能遙控。'); const m = net.mug.presence; if (m.pick !== pick && (Number.isInteger(m.pick) && DEMOS[m.pick] || m.pick === -1)) { pick = m.pick; mark(); } $('slow').setAttribute('aria-pressed', m.slow === true); }
+    if (from && from.peer !== net.jug) { net.q = []; net.lag = 0; net.act = from.presence.act?.[0] ?? 0; net.jug = from.peer; if (!hand.far) grip(true, true); say('拉花缸連上了，傾斜那支手機就會倒奶。'); }
+    if (from) net.hear(from.presence); else net.jug = null;
+  },
+  hear(p) {
+    for (const r of Array.isArray(p.s) ? p.s.slice(-12) : []) if (Array.isArray(r) && r.length === 6 && r.every(Number.isFinite) && !(r[0] <= net.q.at(-1)?.[0])) { net.q.push(r); net.heard = performance.now() / 1000; }
+    if (net.q.length > 300) net.q.splice(0, 200);                                             // 看示範時沒在用，別一直堆
+    if (Array.isArray(p.act) && p.act[0] !== net.act) { net.act = p.act[0]; const k = p.act[1]; if (REMOTE.includes(k)) $(k).click(); else if (k === -1 || Number.isInteger(k) && DEMOS[k]) choose(k); }
+  },
+  // 網路一陣一陣到：晚一點點播放（剛好夠用的延遲），照拉花缸自己的時間重播，擺動才會規律
+  aim(ticks) {
+    const t = performance.now() / 1000, q = net.q; net.step = 0; if (!q.length || t - net.heard > .4) return;
+    const late = t - q.at(-1)[0]; net.lag = Math.abs(late - net.lag) > .5 ? late : Math.max(late, net.lag - .0016); const to = t - net.lag;
+    if (Math.abs(to - net.t) > .5) net.t = to; else if (ticks) net.step = Math.max(0, to - net.t) / ticks;
+  },
+  pull() {
+    const q = net.q; net.t += net.step; while (q.length > 2 && q[1][0] <= net.t) q.shift(); const lost = !net.jug || performance.now() / 1000 - net.heard > .4;
+    if (q.length > 1) { const [a, b] = q, f = clamp((net.t - a[0]) / (b[0] - a[0]), 0, 1), v = i => a[i] + (b[i] - a[i]) * f; hand.side = clamp(v(2), -2, 2); hand.along = clamp(v(3), -2, 2); hand.up = clamp(v(4), .09, 1.47); hand.hz = a[5]; hand.roll = lost ? hand.roll : clamp(v(1), -3.2, 3.2); }
+    if (lost) hand.roll *= .9;                                                                // 斷線就把缸子放正，不會一直倒
+  },
+  // 咖啡杯告訴拉花缸：選了哪個圖案、傾幾度會倒出來、現在有沒有在倒
+  reply() { const s = { pick, slow: speedUp < 1, tip: +tipDeg().toFixed(0), q: now.q > 0, fill: +sim.fill.toFixed(2) }, k = JSON.stringify(s); if (k !== net.told) { net.told = k; net.tell(s); } },
+};
+addEventListener('click', e => {                                                            // 拉花缸那支按的按鈕，轉給咖啡杯那台做
+  const b = net.mug && e.target.closest('button'), k = b && (b.dataset.i ? +b.dataset.i : b.id); if (!b || typeof k === 'string' && !REMOTE.includes(k)) return;
+  e.stopImmediatePropagation(); net.tell({ act: [Date.now(), k] }); if (k === 'fresh' || k === 'follow' || b.dataset.i) { hand.along = -.1; hand.goal = 1.47; }
+}, true);
+document.addEventListener('visibilitychange', () => net.meet());
+Promise.resolve(window.claude?.use?.('room')).then(r => { if (!r) return; net.room = r; net.meet(); r.onPeers(c => net.meet(c.peers), () => net.meet([])); }).catch(() => {});
+const tipDeg = () => (scene.tipAt(hand.used) - .12) / 1.2 * 57.296;                          // 手機要傾幾度，奶才會碰到缸嘴
+// 手上這支拉花缸現在的樣子，給 3D 畫
+function held(dt) {
+  const a = ang() + cup.yaw, s = { cup: hand.far ? cupTilt() : null, x: now.x, z: now.y, up: hand.up, lean: hand.lean, left: scene.holds(scene.tipAt(hand.used)), ang: a, yaw: a - Math.asin(clamp(hand.side / 1.9, -.5, .5)), q: now.q };
+  hand.clear += (scene.bump(s, sim.radius) - hand.clear) * (1 - Math.exp(-dt / .08)); s.up += hand.clear; return s;
+}
+if (store.get('hand')) $('sensor').closest('details').open = true;                       // 授權後頁面會重新載入，直接打開讓人再按一次
+
+// ---------- 每一步 ----------
+function tick() {
+  if (mode === 'tape') {
+    const end = tape.length / tape.hz; clock += DT; if (clock < 0) return;
+    if (clock >= end + scene.AWAY) { mode = 'free'; me.h = .9; me.q = 0; say((tape === rec ? '重播' : '示範') + '結束。可以繼續轉著看，或按「跟著拉」換你。'); return; }
+    const [x, y, h, q] = at(tape, Math.min(clock, end)); now = { x, y, h, q: clock < end ? Math.max(0, q) : 0 }; sim.step(x, y, h, now.q); return;
+  }
+  let x, y, h, q;
+  if (hand.on) {
+    if (hand.far) net.pull();
+    const a = sim.ang = ang() + cup.yaw, f = hand.along - hand.fx / .045; me.tx = hand.side * Math.cos(a) - f * Math.sin(a); me.ty = hand.side * Math.sin(a) + f * Math.cos(a); me.ox = 0; x = me.tx; y = me.ty;
+    hand.lean = clamp(.12 + hand.roll * 1.2, -.3, 1.5); h = Math.sqrt((hand.up + (cup.on ? hand.clear : 0) - .09) / 1.7); hand.used += now.q * DT;     // 杯子沒斜過來，杯緣就擋著，缸嘴貼不到液面
+    q = clamp((hand.lean - scene.tipAt(hand.used)) / .28, 0, .95) * $('fQ').value;             // 奶面高過缸嘴多少，就流多少
+    if (demo) { if (!q) return; fresh(); }                                                    // 示範看完直接倒，就是新的一杯
+  } else {
+    const v = .9 * DT; if (arrows.has('ArrowLeft')) me.tx -= v; if (arrows.has('ArrowRight')) me.tx += v; if (arrows.has('ArrowUp')) me.ty -= v; if (arrows.has('ArrowDown')) me.ty += v;
+    const k = me.k; if (k === 1 || k === 2) me.flat = k === 1;   // 剛才是停著倒（白片）還是擺動（線條）
+    // 愛心收尾要把兩側吸過來才會尖，流量大一點；穿出白片後再變細。線條圖案一律用最細的
+    h = k < 0 ? .9 : POUR[k][0]; q = k < 0 ? 0 : (k === 3 && me.y < .4 && (pick === 0 || pick < 0 && me.flat) ? .42 : k === 1 && DEMOS[pick]?.low || POUR[k][1]) * $('fQ').value;
+    const w = k >= 0 && POUR[k][2]; me.ph = w ? me.ph + 6.2832 * $('fF').value * DT : 0; me.ox = w ? $('fA').value * Math.sin(me.ph) : me.ox * .8;
+    x = me.tx; y = me.ty;
+  }
+  const s = 1 - Math.exp(-DT / .035); me.x += (x - me.x) * s; me.y += (y - me.y) * s; me.h += (h - me.h) * (1 - Math.exp(-DT / .07)); me.q = q && me.q + (q - me.q) * (1 - Math.exp(-DT / .06));   // 放手馬上斷奶，才不會拖出尾巴
+  let X = me.x + me.ox * Math.cos(ang()), Y = me.y + me.ox * Math.sin(ang()); const r = Math.hypot(X, Y), m = sim.radius - .05; if (r > m) { X *= m / r; Y *= m / r; }
+  now = { x: X, y: Y, h: me.h, q: me.q < .02 ? 0 : me.q }; sim.step(now.x, now.y, now.h, now.q);
+  if (rec.length || now.q) { if (rec.length < 5400) rec.push([X, Y, now.h, now.q]); }
+  if (mode === 'follow') { clock += DT; if (clock > DEMOS[pick].p.length / 30 + .4) compare(); }
+}
+
+// ---------- 畫面 ----------
+const over = $('over'), c2 = over.getContext('2d'); let W = 0, Hh = 0, cx = 0, cy = 0, rad = 1, dpr = 1;
+function size() {
+  const b = $('stage').getBoundingClientRect(); W = b.width; Hh = b.height; dpr = Math.min(2, devicePixelRatio || 1); over.width = W * dpr; over.height = Hh * dpr;
+  const [w, h] = v3 ? [W, Hh].map(v => Math.round(v * (slowGpu ? 1 : dpr))) : [720, 720]; if ($('cup').width !== w || $('cup').height !== h) { $('cup').width = w; $('cup').height = h; }
+  if (v3) { $('cup').style.cssText = 'left:0;top:0;width:100%;height:100%'; return; }
+  const d = Math.max(120, Math.min(W - 76, W > 600 ? Hh * .8 : Hh - 44)); cx = W / 2 - 6; cy = Hh / 2 + 6; rad = d / SPAN;
+  $('cup').style.cssText = `width:${d}px;height:${d}px;left:${cx - d / 2}px;top:${cy - d / 2}px`;
+  $('ear').style.cssText = `width:${d * .26}px;height:${d * .24}px;left:${cx + d * .43}px;top:${cy + d * .1}px;transform:rotate(24deg)`;
+}
+new ResizeObserver(size).observe($('stage'));
+function pitcher(p, show) {
+  const X = cx + p.x * rad, Y = cy + p.y * rad, lift = p.h * rad * .34, R = rad * (.5 + p.h * .06), sx = X, sy = Y - lift, by = sy - R * 1.22;
+  c2.save(); c2.globalAlpha = show; c2.translate(X, Y); c2.rotate(ang()); c2.translate(-X, -Y);
+  if (p.q > 0) { c2.strokeStyle = '#fffaf2'; c2.lineCap = 'round'; c2.lineWidth = rad * (.035 + .05 * p.q) * (1.1 - .45 * p.h); c2.beginPath(); c2.moveTo(sx, sy); c2.lineTo(X, Y); c2.stroke(); }
+  else { c2.strokeStyle = '#fff8'; c2.setLineDash([3, 5]); c2.beginPath(); c2.moveTo(sx, sy); c2.lineTo(X, Y); c2.stroke(); c2.setLineDash([]); c2.beginPath(); c2.arc(X, Y, 5, 0, 7); c2.stroke(); }
+  c2.globalAlpha = .62 * show; c2.shadowColor = '#0008'; c2.shadowBlur = 10 + p.h * 18; c2.shadowOffsetY = 6 + p.h * 22;
+  const g = c2.createLinearGradient(sx - R, 0, sx + R, 0); g.addColorStop(0, '#8d9299'); g.addColorStop(.3, '#f1f3f5'); g.addColorStop(.62, '#b3b8be'); g.addColorStop(1, '#7b8087');
+  c2.fillStyle = g; c2.beginPath(); c2.moveTo(sx, sy); c2.quadraticCurveTo(sx - R * .28, sy - R * .3, sx - R * .72, by + R * .68); c2.arc(sx, by, R, 2.37, .77); c2.quadraticCurveTo(sx + R * .28, sy - R * .3, sx, sy); c2.fill();
+  c2.shadowColor = 'transparent'; c2.fillStyle = '#5e646b'; c2.beginPath(); c2.ellipse(sx, by, R * .86, R * .86, 0, 0, 7); c2.fill();
+  c2.fillStyle = '#fff9ef'; c2.beginPath(); c2.ellipse(sx, by + R * (.12 + .2 * p.q), R * .74, R * (.6 + .06 * p.q), 0, 0, 7); c2.fill();
+  c2.beginPath(); c2.moveTo(sx - R * .2, by + R * .7); c2.quadraticCurveTo(sx, sy - R * .1, sx, sy - 2); c2.quadraticCurveTo(sx, sy - R * .1, sx + R * .2, by + R * .7); c2.fill();
+  c2.strokeStyle = '#a4a9af'; c2.lineWidth = R * .2; c2.lineCap = 'round'; c2.beginPath(); c2.moveTo(sx, by - R * .98); c2.lineTo(sx, by - R * 1.6); c2.stroke();
+  c2.restore();
+}
+const kind = p => p[3] < .05 ? -1 : p[2] > .8 ? 0 : p[2] > .5 ? 3 : 1;
+const place = q => v3 ? scene.spot(q[0], q[1]).map((v, i) => v * [W, Hh][i]) : [cx + q[0] * rad, cy + q[1] * rad];
+function ghost(p, t) {                                                                      // 跟著拉：藍圈是現在該在的位置，藍線是接下來半秒
+  const pt = place; p.hz = 30; c2.strokeStyle = '#1e62ff'; c2.lineWidth = 3; c2.lineJoin = 'round'; c2.beginPath();
+  for (let i = 0; i <= 16; i++) c2.lineTo(...pt(at(p, t + i * .035))); c2.stroke();
+  const a = at(p, t); c2.fillStyle = a[3] > .05 ? '#1e62ff' : '#1e62ff44'; c2.strokeStyle = '#fff'; c2.beginPath(); c2.arc(...pt(a), a[2] > .5 ? 15 : 10, 0, 7); c2.fill(); c2.stroke();
+}
+// 示範這一段是不是在擺動：看前後 0.3 秒左右來回幾次
+const wag = (p, t) => { let n = 0, d = 0; p.hz = 30; for (let i = -9; i < 9; i++) { const a = at(p, Math.max(0, t + i / 30)), b = at(p, Math.max(0, t + (i + 1) / 30)), v = (b[0] - a[0]) * Math.cos(ang()) + (b[1] - a[1]) * Math.sin(ang()); if (Math.abs(v) > .006 && Math.sign(v) !== d) { n += d ? 1 : 0; d = Math.sign(v); } } return n > 2; };
+const topView = $('top').getContext('2d'); let prev = 0, acc = 0, slowN = 0, frames = 0, idle = 0, spot = 0;
+function frame(ms) {
+  requestAnimationFrame(frame); const dt = Math.min(.1, (ms - prev) / 1000); prev = ms;
+  if (++frames > 60 && !slowGpu && document.visibilityState === 'visible') { slowN += dt > .03 ? 1 : -.5; slowN = Math.max(0, slowN); if (slowN > 90) { slowGpu = 1; store.set('small', 1); sim = LatteSim($('cup'), 160, 640); scene = null; const t = tape, k = rec; fresh(); if (t) { play(t); rec = k; } say('這台裝置跑得比較吃力，已改用較省的解析度。'); } }
+  if (wait > 0) { wait -= dt; $('count').hidden = wait <= 0; $('count').textContent = Math.ceil(wait); } else if (!net.mug) { acc += dt * speedUp; if (hand.far) net.aim(Math.min(4, acc / DT | 0)); for (let n = 0; acc >= DT && n < 4; n++) { tick(); acc -= DT; } if (acc > DT) acc = 0; }
+  if (v3) {
+    const s = 1 - Math.exp(-dt / .16); if (arrows.size) { cam.toAz += ((arrows.has('ArrowRight') ? 1 : 0) - (arrows.has('ArrowLeft') ? 1 : 0)) * dt * 1.6; cam.toEl = clamp(cam.toEl + ((arrows.has('ArrowUp') ? 1 : 0) - (arrows.has('ArrowDown') ? 1 : 0)) * dt, .04, 1.53); }
+    cam.ride = cup.on && !demo; if (cam.ride) cam.fit = 1.2; else if (hand.far) cam.fit = 0;
+    if (!demo && !hand.far) { const e = Math.asin(clamp(hand.u0?.[2] ?? .5, -1, 1)), o = screen.orientation?.angle || 0; cam.toAz = 1.02 - ang(); cam.toEl = .52 + .5 * e; cam.fit = 1.85; cam.roll = hand.roll * Math.cos(e) - (o > 180 ? o - 360 : o) / 57.296; }   // 從側前方看才不會被缸身擋住；畫面跟著手機反轉，杯子永遠是平的
+    cam.az += (cam.toAz - cam.az) * s; cam.el += (cam.toEl - cam.el) * s;
+    if (!$('top').hidden && frames % 2) { sim.draw(); topView.drawImage($('cup'), 0, 0, 360, 360); }      // 左上角：正上方看，不會被拉花缸擋住
+    if (!net.mug) scene.draw($('cup').width, $('cup').height, cam, demo ? scene.pose(moves, mode === 'tape' ? clock : 1e9) : held(dt), [.118, .071, .063]);
+  } else sim.draw();
+  c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.clearRect(0, 0, W, Hh);
+  if (hand.on && !demo) {
+    $('tiltNow').textContent = Math.round(hand.roll * 57.296) + '°'; const m = net.mug?.presence, on = m ? m.q === true : now.q > 0; $('tiltNow').classList.toggle('on', on); $('tiltAt').textContent = (m && Number.isFinite(m.tip) ? m.tip : Math.round(tipDeg())) + '°'; $('hz').textContent = (hand.far ? hand.hz || 0 : hand.swings.length / 2).toFixed(1);
+    $('away').classList.toggle('on', on); $('pourNow').textContent = on ? '倒奶中' : '停'; if (hand.far) net.reply();
+    if (!now.q && !m) { c2.strokeStyle = '#fffc'; c2.lineWidth = 2; c2.beginPath(); c2.arc(...place([now.x, now.y]), 6, 0, 7); c2.stroke(); }   // 現在倒下去會落在這裡
+  }
+  idle = now.q || spot !== me.tx + me.ty || mode === 'follow' ? 0 : idle + dt; spot = me.tx + me.ty;            // 沒在倒就慢慢淡出，不擋住圖案
+  if (idle < 1.6 && !v3) pitcher(now, clamp(1.6 - idle, 0, 1)); if (mode === 'follow') ghost(DEMOS[pick].p, clock);
+  $('full').value = net.mug ? num(net.mug.presence.fill) : sim.fill; $('pad').style.setProperty('--x', me.tx); $('pad').style.setProperty('--y', me.ty);
+  // 提示與該按哪一顆
+  let cue = -1; const src = mode === 'follow' ? DEMOS[pick].p : mode === 'tape' && tape !== rec ? tape : null;
+  if (src) { const a = clock > src.length / 30 && mode === 'tape' ? [0, 0, .9, 0] : at(src, Math.max(0, clock) + (mode === 'follow' ? .12 : 0)); if (clock < 0) a[3] = 0; cue = kind(a); if (cue === 1 && wag(src, clock)) cue = 2; say(cue < 0 ? clock < 0 ? '準備' : clock > src.length / src.hz ? '完成，拿開拉花缸' : '停手，移到下一個位置' : cue === 1 && DEMOS[pick].tip || STAGE[cue]); }
+  else if (cup.on && cupTilt().tl > Math.asin(Math.sqrt(1 - sim.radius ** 2)) + .12) say('杯子太斜，要溢出來了，放平一點。');
+  else if (cup.on && now.q && hand.up < .4 && hand.clear > .12) say('杯子往拉花缸那邊斜，液面才靠得到缸嘴。');
+  else if (hand.far && !net.jug && mode === 'free') say('等拉花缸：另一支手機開這一頁，按「用手機當拉花缸」。');
+  else if (mode === 'free' && now.q) { const up = sim.float(now.h, now.q); say(sim.fill >= 1 ? '滿杯了，按「換一杯」。' : now.h < .3 && up < .4 ? '液面還太低，奶泡會沉下去，先高倒融合。' : up > .5 ? '奶泡浮上來了：停著是一團，擺動就有層次。' : sim.fill < .58 ? '融合中，繞著圈倒。' : '六分滿了，可以壓低鋪白。'); }
+  keys.forEach((b, i) => { b.classList.toggle('on', i === me.k || mode === 'tape' && i === cue); b.classList.toggle('cue', mode === 'follow' && i === cue); });
+}
+choose(0); size(); requestAnimationFrame(frame);
+self.latte = { net, cup, onCup, tilt: cupTilt, get sim() { return sim; }, tick, me, hand, grip, onMotion, choose, get mode() { return mode; }, get now() { return now; }, get scene() { return scene; }, get moves() { return moves; }, cam, DEMOS };
+}
+</script>
+</body>
+</html>

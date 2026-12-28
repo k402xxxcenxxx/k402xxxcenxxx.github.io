@@ -1,0 +1,87 @@
+<style>
+#link{position:absolute;right:14px;top:55px;min-height:38px;padding:0 14px;font-size:14px}
+#pair{width:min(340px,calc(100vw - 28px));padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);text-align:center}
+#pair[open]{display:grid;gap:14px}
+#pair::backdrop{background:#120a08cc}
+#pair h2{margin:0;font-size:22px;line-height:1.2}#pair p{margin:0}#pair button{background:var(--bg)}
+#qr{background:#fff;border-radius:12px;padding:6px;width:220px;height:220px;margin:0 auto}#qr svg{display:block;width:100%;height:100%}
+#roles{display:grid;gap:10px}#roles button{min-height:60px;font-size:18px;font-weight:600}#roles button:first-child{background:var(--blue);border-color:var(--blue);color:#fff}
+#pairEnd{display:flex;gap:10px}#pairEnd button{flex:1}
+</style>
+<dialog id="pair" aria-labelledby="pairTitle">
+  <h2 id="pairTitle">連另一台裝置</h2>
+  <div id="qr" hidden></div>
+  <p id="pairMsg" role="status"></p>
+  <div id="roles" hidden><button data-as="sensor">這支當拉花缸</button><button data-as="mug">這支當咖啡杯</button></div>
+  <div id="pairEnd"><button id="copy" hidden>複製連結</button><button id="pairNo">關閉</button></div>
+</dialog>
+<script src="vendor/peerjs.min.js" defer></script>
+<script src="vendor/qrcode.js" defer></script>
+<script>
+// 公開版的連線：PeerJS 介紹兩台認識，之後由瀏覽器直接互傳（WebRTC）。對外長得和 Claude 的 room 一樣，主程式不用改
+{
+  const $ = id => document.getElementById(id), phone = matchMedia('(pointer:coarse)').matches, now = () => performance.now();
+  const code = () => 'latte-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), v => 'abcdefghijklmnopqrstuvwxyz234567'[v % 32]).join('');   // 猜不到，才不會被陌生人連進來
+  const saved = v => { try { if (v) sessionStorage.setItem('latte.id', v); return sessionStorage.getItem('latte.id'); } catch { return v; } };
+  let join = /^#latte-[a-z2-7]{16}$/.test(location.hash) ? location.hash.slice(1) : null;    // 掃 QR code 進來的
+  let id = join ? code() : saved(), peer = null, conn = null, pend = null, other = null, tell = null, born = -1e9, tried = -1e9, since = 0, sent = 0, seq = 0, dirty = false, taken = 0;
+  const state = {}, msg = t => $('pairMsg').textContent = t;
+
+  // ---------- 給主程式用的 room ----------
+  const emit = () => tell?.({ peers: other?.state ? [{ peer: other.key, isMe: true, sameTab: false, presence: other.state }] : [] });
+  const flush = () => { if (!conn?.open || conn.dataChannel?.bufferedAmount > 8000) return; conn.send({ n: ++seq, s: state }); sent = now(); dirty = false; };      // 網路塞住就跳過，只送最新的
+  const room = { async presence(p) { for (const k in p) if (p[k] === null) delete state[k]; else state[k] = p[k]; dirty = true; if (now() - sent > 28) flush(); }, onPeers(f) { tell = f; emit(); } };
+  window.claude = { use: async name => name === 'room' ? room : null };
+
+  // ---------- 連線 ----------
+  function wire(c) {
+    c.on('open', () => { if (conn && conn !== c) conn.close(); conn = c; other = { key: c.connectionId, n: 0, at: now(), state: null }; flush(); });   // 只配一台，新的取代舊的
+    c.on('data', d => {
+      if (c !== conn || !d || !(d.n > other.n) || !d.s || typeof d.s !== 'object') return;    // 不保證順序，舊的丟掉
+      const first = !other.state; other.n = d.n; other.at = now(); other.state = d.s; emit(); if (first) linked();
+    });
+    c.on('close', () => { if (c !== conn) return; conn = null; other = null; emit(); });
+    c.on('error', () => {});
+  }
+  function linked() {
+    if (!join) { $('pair').close(); $('hint').textContent = phone ? '另一台連上了。這支要當拉花缸，就按「用手機當拉花缸」。' : '手機連上了，在手機上選「這支當拉花缸」。'; }
+    else if (phone) msg('已連上。這支要當什麼？'); else $('pair').close();
+  }
+  function connect() { tried = now(); pend?.close(); wire(pend = peer.connect(join, { reliable: false, serialization: 'json' })); }
+  function start() {
+    if (peer && !peer.destroyed || now() - born < 4000) return; born = now(); since ||= born; if (!join) saved(id ||= code());
+    const p = peer = new Peer(id, self.PEER_OPTIONS || {}); msg('準備連線…');
+    p.on('open', () => { if (join) connect(); else show(); });
+    p.on('connection', c => join ? c.close() : wire(c));
+    p.on('error', e => {
+      if (e.type === 'peer-unavailable') msg('找不到另一台。請確認那邊的頁面還開著，或重新掃一次。');
+      else if (e.type === 'unavailable-id') { if (++taken > 2) id = code(); }                  // 剛重新整理，舊的還沒釋放，等一下再試
+      else if (e.type === 'browser-incompatible') msg('這個瀏覽器不能連線，請改用新版 Chrome 或 Safari。');
+      else if (!conn?.open) msg('連線服務沒有回應，會自動再試。');
+    });
+  }
+  function show() {                                                                         // 等人來掃
+    const url = location.href.split('#')[0] + '#' + id, q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 2 });
+    $('qr').hidden = $('copy').hidden = false; $('copy').onclick = () => navigator.clipboard.writeText(url).then(() => msg('已複製，在另一台打開這個連結。'), () => msg(url));
+    msg(conn?.open ? '已經連上了。要換一台，就用新的那台掃描。' : '用手機相機掃描，兩台連同一個 Wi-Fi。' + (phone ? '' : '手機當拉花缸，這台就是咖啡杯。'));
+  }
+  setInterval(() => { if (dirty || now() - sent > 250) flush(); }, 60);
+  setInterval(() => {
+    const t = now(); if (other?.state && t - other.at > 2500) { other.state = null; emit(); }  // 對方沒聲音了
+    if (!peer || document.hidden) return; if (peer.destroyed) return start(); if (peer.disconnected) peer.reconnect();
+    if (!join || !peer.open || conn?.open && t - other.at < 4000) { since = t; return; }
+    if (t - since > 12000 && !/找不到/.test($('pairMsg').textContent)) msg('還連不上。兩台請連同一個 Wi-Fi；公共或公司的 Wi-Fi 可能不讓裝置互連。');
+    if (t - tried > 8000) connect();
+  }, 1000);
+  addEventListener('pagehide', () => peer?.destroy());
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
+  // ---------- 畫面 ----------
+  $('pairNo').onclick = () => { $('pair').close(); if (join && !conn?.open) { join = null; peer?.destroy(); peer = null; id = saved(); history.replaceState(null, '', location.pathname); } };
+  $('roles').onclick = e => { const as = e.target.dataset.as; if (!as) return; $('pair').close(); $(as).closest('details').open = true; $(as).click(); };
+  addEventListener('DOMContentLoaded', () => {                                              // 這時主程式和兩個函式庫都載好了
+    $('link').onclick = () => { $('pair').showModal(); if (join) return; if (peer?.open) show(); else start(); };
+    if (join) { $('pairTitle').textContent = '連上另一台拉花練習台'; $('roles').hidden = !phone; $('pairNo').textContent = '先不連線'; $('pair').showModal(); start(); } else if (id) start();
+  });
+}
+</script>
