@@ -20,9 +20,9 @@ p,ol{margin:0}ol{padding-left:1.4em;display:grid;gap:6px}#intro p{color:var(--di
 #hud{display:grid;position:fixed;inset:0;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:8px;padding:14px;background:#1e1210c9;color:var(--ink)}
 #state{font-size:15px;color:var(--dim)}#state.bad{color:#ffb4a0;font-weight:600}
 #big{display:flex;align-items:baseline;gap:10px}#big b{font-size:72px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
-#view{width:100%;height:100%;display:block}
+#view{width:100%;height:100%;min-height:0;display:block}
 #rest{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}#rest b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}#rest span{font-size:14px;color:var(--dim)}
-#log{min-height:24px;font-size:15px}
+#log{min-height:48px;font-size:15px}
 #keys{display:grid;grid-template-columns:1fr 1fr 72px;gap:8px}
 </style>
 </head>
@@ -34,11 +34,11 @@ p,ol{margin:0}ol{padding-left:1.4em;display:grid;gap:6px}#intro p{color:var(--di
   <p id="why" role="status"></p>
   <h2>怎麼測</h2>
   <ol>
-    <li>桌上放一個杯子。手機直立、螢幕朝自己，右手握右側下半部，不要遮到後鏡頭。</li>
-    <li>慢慢左右移動幾秒，讓它認識環境。</li>
-    <li>左上角碰一下杯子中央，按「歸零」。</li>
-    <li>抬高、放低、往左傾，看數字對不對。再照平常拉花的動作做 20 秒。</li>
-    <li>左上角碰回同一點，按「放回原位」，就會記下偏了多少。</li>
+    <li>桌上放一本書，書的角落就是原點。手機直立、螢幕朝自己，不要遮到後鏡頭。</li>
+    <li>按「開始測試」，拿著手機慢慢左右移動，直到畫面叫你站好。</li>
+    <li>手機<b>底邊站在桌上</b>，靠著書的角落站直，按「歸零」。</li>
+    <li>拿起來，照平常拉花的動作做 20 秒：抬高、放低、往左傾、快速擺動。</li>
+    <li>底邊<b>站回同一個角落</b>，站直後按「量偏差」。做兩三次。</li>
   </ol>
   <h2 id="pastH" hidden>結果</h2>
   <p id="past" hidden></p>
@@ -49,7 +49,7 @@ p,ol{margin:0}ol{padding-left:1.4em;display:grid;gap:6px}#intro p{color:var(--di
   <div id="big"><b id="up">–</b><span>公分高</span></div>
   <canvas id="view" aria-label="左邊從上往下看缸嘴的位置，右邊是高度"></canvas>
   <div><div id="rest"><div><b id="side">–</b><span>左右 公分</span></div><div><b id="fwd">–</b><span>前後 公分</span></div><div><b id="lean">–</b><span>往左傾</span></div></div><div id="log"></div></div>
-  <div id="keys"><button id="zero" class="go">歸零</button><button id="back" disabled>放回原位</button><button id="end">結束</button></div>
+  <div id="keys"><button id="zero" class="go">歸零</button><button id="back" disabled>量偏差</button><button id="end">結束</button></div>
 </div></div>
 <script>
 {
@@ -61,15 +61,15 @@ const turn = (q, [x, y, z]) => { const tx = 2 * (q.y * z - q.z * y), ty = 2 * (q
 // 鏡頭姿勢 → 缸嘴位置、傾斜角、面向。a＝螢幕自動旋轉了幾度，要轉回來才是手機本身
 function spout(p, q, a) {
   a /= 57.296; const X = turn(q, [1, 0, 0]), Y = turn(q, [0, 1, 0]), right = add(X.map(v => v * Math.cos(a)), Y, Math.sin(a)), top = add(Y.map(v => v * Math.cos(a)), X, -Math.sin(a));
-  const f = turn(q, [0, 0, -1]), n = Math.hypot(f[0], f[2]) || 1; return { at: add([p.x, p.y, p.z], right, -SPOUT), lean: Math.atan2(right[1], top[1]) * 57.296, face: [f[0] / n, 0, f[2] / n] };
+  const f = turn(q, [0, 0, -1]), n = Math.hypot(f[0], f[2]) || 1; return { at: add([p.x, p.y, p.z], right, -SPOUT), lean: Math.atan2(right[1], top[1]) * 57.296, back: Math.asin(Math.max(-1, Math.min(1, f[1]))) * 57.296, face: [f[0] / n, 0, f[2] / n] };
 }
 // 以歸零那一刻的位置和面向為準，換成 [左右, 高, 前後] 公分
 const from = (z, s) => { const d = add(s.at, z.at, -1), f = z.face; return [dot(d, [-f[2], 0, f[0]]) * 100, d[1] * 100, dot(d, f) * 100]; };
 
-let session = null, zero = null, now = null, t0 = 0, lost = 0, seen = 0, bad = false, trail = [], rows = [], times = [];
+let session = null, zero = null, now = null, t0 = 0, lost = 0, seen = 0, bad = false, path = 0, high = 0, most = 0, trail = [], rows = [], times = [];
 const c = $('view'), g = c.getContext('2d');
 function draw(v) {
-  const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), W = r.width, H = r.height; if (c.width !== Math.round(W * d)) { c.width = W * d; c.height = H * d; }
+  const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), W = r.width, H = r.height; const w = Math.round(W * d), h = Math.round(H * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); const cx = W * .38, cy = H / 2 + 6, k = Math.min(W * .34, H / 2 - 24) / 9;                    // 杯子半徑 4.5 公分，畫面看得到 9 公分
   g.font = '13px "Noto Sans TC",sans-serif'; g.fillStyle = '#d0b8a7'; g.textAlign = 'center'; g.fillText('從上面看', cx, 14); g.fillText('高度', W - 46, 14);
   g.lineWidth = 6; g.strokeStyle = '#f3ede4'; g.fillStyle = '#c97b1c'; g.beginPath(); g.arc(cx, cy, 4.5 * k, 0, 7); g.fill(); g.stroke();
@@ -85,12 +85,13 @@ function frame(t, f) {
   const pose = f.getViewerPose(space), ok = pose && !pose.emulatedPosition; seen++; times.push(t); while (times[0] < t - 1000) times.shift();
   if (!ok && !bad && zero) lost++; bad = !ok; $('state').classList.toggle('bad', bad);
   if (!ok) { $('state').textContent = '看不清楚環境，位置暫時不準。別遮到鏡頭，或對著有東西的地方'; $('zero').disabled = true; $('back').disabled = true; return; }
-  $('zero').disabled = false; $('back').disabled = !zero; now = spout(pose.transform.position, pose.transform.orientation, screen.orientation?.angle || 0); $('lean').textContent = Math.round(now.lean) + '°';
-  $('state').textContent = (zero ? '定位中' : '左上角碰一下杯子中央，按「歸零」') + `，每秒 ${times.length} 次`; if (!zero) return draw();
-  const v = from(zero, now); trail.push([...v, t]); while (trail[0][3] < t - 2500) trail.shift(); $('side').textContent = num(v[0]); $('up').textContent = num(v[1]); $('fwd').textContent = num(v[2]); draw(v);
+  const was = now; now = spout(pose.transform.position, pose.transform.orientation, screen.orientation?.angle || 0); if (was) path += Math.min(.05, Math.hypot(...add(now.at, was.at, -1))); $('lean').textContent = Math.round(now.lean) + '°';
+  const ready = path > .6, upright = Math.abs(now.lean) < 12 && Math.abs(now.back) < 25; $('zero').disabled = !ready || !upright; $('back').disabled = !zero || !upright;   // 兩次都要站直，量到的才是同一個點
+  $('state').textContent = !ready ? '慢慢左右移動手機，讓它認識環境' : zero ? `定位中，每秒 ${times.length} 次` : upright ? '底邊站在桌上不動，按「歸零」' : '把手機底邊站在桌上，站直'; if (!zero) return draw();
+  const v = from(zero, now); trail.push([...v, t]); while (trail[0][3] < t - 2500) trail.shift(); high = Math.max(high, v[1]); most = Math.max(most, now.lean); $('side').textContent = num(v[0]); $('up').textContent = num(v[1]); $('fwd').textContent = num(v[2]); draw(v);
 }
-$('zero').onclick = () => { zero = now; t0 = performance.now(); lost = 0; trail = []; $('log').textContent = '歸零了。做完動作碰回同一點，按「放回原位」。'; };
-$('back').onclick = () => { const v = from(zero, now), row = `${Math.round((performance.now() - t0) / 1000)} 秒後偏 ${num(Math.hypot(...v))} 公分（高低 ${num(v[1])}、左右 ${num(v[0])}、前後 ${num(v[2])}），中斷 ${lost} 次`; rows.push(row); $('log').textContent = row; };
+$('zero').onclick = () => { zero = now; t0 = performance.now(); lost = high = most = 0; trail = []; $('log').textContent = '歸零了。做完動作，底邊站回同一個角落，按「量偏差」。'; };
+$('back').onclick = () => { const v = from(zero, now), row = `${Math.round((performance.now() - t0) / 1000)} 秒後偏 ${num(Math.hypot(...v))} 公分（高低 ${num(v[1])}、左右 ${num(v[0])}、前後 ${num(v[2])}）；過程最高 ${num(high)}、最斜 ${Math.round(most)}°、中斷 ${lost} 次`; rows.push(row); $('log').textContent = row; };
 $('end').onclick = () => session?.end();
 $('copy').onclick = () => navigator.clipboard.writeText($('past').textContent).then(() => $('copy').textContent = '已複製', () => why('複製不了，請直接長按選取結果。'));
 
@@ -99,7 +100,7 @@ $('start').onclick = async () => {
   $('start').disabled = true; why('');
   try {
     session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'dom-overlay'], domOverlay: { root: $('ar') } });
-    session.addEventListener('end', () => { session = null; zero = null; $('ar').classList.remove('on'); $('start').disabled = false; if (rows.length) { $('past').textContent = rows.join('\n') + `\n每秒 ${times.length} 次`; $('past').hidden = $('pastH').hidden = $('copy').hidden = false; $('copy').textContent = '複製結果'; } });
+    session.addEventListener('end', () => { session = zero = now = null; path = 0; $('ar').classList.remove('on'); $('start').disabled = false; if (rows.length) { $('past').textContent = rows.join('\n') + `\n每秒 ${times.length} 次`; $('past').hidden = $('pastH').hidden = $('copy').hidden = false; $('copy').textContent = '複製結果'; } });
     $('ar').classList.add('on'); gl ||= document.createElement('canvas').getContext('webgl', { xrCompatible: true });
     session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) }); space = await session.requestReferenceSpace('local'); session.requestAnimationFrame(frame);
   } catch (e) {
